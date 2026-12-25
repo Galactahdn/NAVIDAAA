@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Arbol de Navidad</title>
+    <style>
+        /* Variables y base */
+        :root {
+            --gold-light: #fae29c;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html,
+        body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #02050a;
+            color: #fff9ec;
+            font-family: Georgia, "Times New Roman", serif;
+        }
+
+        .back-btn {
+            position: fixed;
+            top: 18px;
+            left: 18px;
+            z-index: 60;
+            padding: 9px 18px;
+            border-radius: 999px;
+            background: #8b1414;
+            color: #ffffff;
+            border: 2px solid #000000;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .2);
+            font: bold .9rem Georgia, serif;
+            text-decoration: none;
+            transition: transform .2s ease;
+        }
+
+        .back-btn:hover {
+            transform: scale(1.05)
+        }
+
+        #treeCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Pantalla negra inicial */
+        .tree-prompt {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #000000;
+            cursor: pointer;
+            transition: opacity .7s ease, visibility .7s ease;
+        }
+
+        .tree-prompt.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .tree-prompt span {
+            font-size: clamp(1.5rem, 5vw, 2.6rem);
+            letter-spacing: .2em;
+            color: #fff2c6;
+            text-align: center;
+            padding: 0 20px;
+            animation: pulse 2.2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: .4;
+                text-shadow: 0 0 12px rgba(255, 224, 130, .3)
+            }
+
+            50% {
+                opacity: 1;
+                text-shadow: 0 0 32px rgba(255, 224, 130, .95)
+            }
+        }
+
+        /* Mensaje lateral */
+        .tree-msg {
+            position: fixed;
+            left: clamp(20px, 6vw, 70px);
+            top: 50%;
+            transform: translateY(-50%);
+            max-width: 420px;
+            z-index: 15;
+            color: #fff9ec;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .9s ease;
+        }
+
+        .tree-msg.visible {
+            opacity: 1
+        }
+
+        .tree-msg h2 {
+            margin: 0 0 12px;
+            font-style: italic;
+            font-size: clamp(2rem, 5vw, 3.2rem);
+            color: var(--gold-light);
+            text-shadow: 0 0 22px rgba(212, 175, 55, .55);
+        }
+
+        .tree-msg p {
+            margin: 0 0 16px;
+            font-size: clamp(.96rem, 2.5vw, 1.18rem);
+            line-height: 1.6;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, .85);
+        }
+
+        .tree-badge {
+            display: inline-block;
+            padding: 6px 14px;
+            border-radius: 999px;
+            border: 1px solid rgba(250, 226, 156, .45);
+            background: rgba(15, 23, 42, .6);
+            font-size: .85rem;
+            color: var(--gold-light);
+        }
+
+        @media (max-width:768px) {
+            .tree-msg {
+                left: 50%;
+                top: auto;
+                bottom: 24px;
+                transform: translateX(-50%);
+                width: 90vw;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <a class="back-btn" href="../index.html">Volver al menu</a>
+
+    <div class="tree-prompt" id="treePrompt">
+        <span>Toca la pantalla</span>
+    </div>
+
+    <canvas id="treeCanvas"></canvas>
+
+    <aside class="tree-msg" id="treeMessagePanel">
+        <h2 id="treeTitle">Feliz Navidad</h2>
+        <p id="treeTypedText"></p>
+        <div class="tree-badge">/muak en la moyera</div>
+    </aside>
+
+    <script src="../data/sesionesDb.js"></script>
+    <script>
+        // Configuracion y recursos del arbol
+        const DPR = Math.min(window.devicePixelRatio || 1, 2);
+        const treeCanvas = document.getElementById('treeCanvas');
+        const tCtx = treeCanvas.getContext('2d');
+        const treePrompt = document.getElementById('treePrompt');
+        const treeMessagePanel = document.getElementById('treeMessagePanel');
+        const treeTypedText = document.getElementById('treeTypedText');
+
+        const sesionActiva = window.NavidadSession ? window.NavidadSession.getActiveSession() : null;
+        const nombreSesion = sesionActiva ? sesionActiva.name : '';
+        if (nombreSesion) {
+            document.title = 'Arbol de Navidad - ' + nombreSesion;
+            const t = document.getElementById('treeTitle');
+            if (t) t.textContent = 'Feliz Navidad, ' + nombreSesion;
+        }
+
+        const treeMsg = 'PFF, t kiero musho, espero la pases muy bien hoy!';
+        const N = 6;
+        const tierHW = [];
+        const tierPaths = [];
+        const tierSprigs = [];
+        const COLORS = ['#ff4d6d', '#ffd166', '#06d6a0', '#4cc9f0', '#fff3b0'];
+        const RGB = ['255,77,109', '255,209,102', '6,214,160', '76,201,240', '255,243,176'];
+        const SPRIG_COLORS = ['#0a3a1f', '#1d6e3e', '#4fb06e'];
+        const BAUBLES = ['#ff3b5c', '#ffd34d', '#c0c8d4', '#3b82f6', '#ffffff'];
+
+        let treeState = 'waiting';
+        let spiral = 0;
+        let treeOffset = 0;
+        let treeTime = 0;
+        let treeTypeStarted = false;
+
+        function makeGlow(rgb) {
+            const c = document.createElement('canvas');
+            c.width = c.height = 64;
+            const x = c.getContext('2d');
+            const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+            g.addColorStop(0, `rgba(${rgb},1)`);
+            g.addColorStop(.3, `rgba(${rgb},.35)`);
+            g.addColorStop(1, `rgba(${rgb},0)`);
+            x.fillStyle = g;
+            x.fillRect(0, 0, 64, 64);
+            return c;
+        }
+
+        const glows = RGB.map(makeGlow);
+        const glowStar = makeGlow('254,240,138');
+
+        // Niveles y agujas de pino
+        for (let i = 0; i < N; i++) {
+            const T = -.95 + i * .13;
+            const B = T + .37;
+            const hw = (.12 + i * .075) * (i % 2 ? 1.05 : .95);
+            tierHW.push(hw);
+
+            const p = new Path2D();
+            p.moveTo(0, T);
+            p.lineTo(hw, B);
+            for (let q = 1; q <= 8; q++) {
+                p.lineTo(hw - (2 * hw / 8) * q, B + (q % 2 ? -.03 : .018));
+            }
+            p.closePath();
+            tierPaths.push(p);
+
+            const groups = [new Path2D(), new Path2D(), new Path2D()];
+            const count = 180 + i * 20;
+            for (let q = 0; q < count; q++) {
+                const t = Math.random();
+                const y = T + (B - T) * (.06 + t * .9);
+                const halfW = hw * (y - T) / (B - T);
+                const x = (Math.random() * 2 - 1) * halfW * .96;
+                const dir = x < 0 ? -1 : 1;
+                const g = Math.random() < .5 ? 0 : (Math.random() < .6 ? 1 : 2);
+                groups[g].moveTo(x, y);
+                groups[g].lineTo(x + dir * (.025 + Math.random() * .045), y + .022 + Math.random() * .03);
+            }
+            tierSprigs.push(groups);
+        }
+
+        // Adornos metalicos
+        const baubles = [];
+        for (let i = 0; i < 34; i++) {
+            const tier = Math.floor(Math.random() * N);
+            const T = -.95 + tier * .13;
+            const B = T + .37;
+            const hw = tierHW[tier];
+            baubles.push({
+                tier,
+                x: (Math.random() * 2 - 1) * hw * .78,
+                y: T + (B - T) * (.25 + Math.random() * .6),
+                c: BAUBLES[i % BAUBLES.length]
+            });
+        }
+
+        // Luces en espiral
+        const lights = [];
+        for (let i = 0; i < 95; i++) {
+            const p = i / 94;
+            lights.push({p, a: p * Math.PI * 10, c: i % 5, ph: Math.random() * 6.283});
+        }
+
+        function resizeTree() {
+            treeCanvas.width = Math.round(window.innerWidth * DPR);
+            treeCanvas.height = Math.round(window.innerHeight * DPR);
+        }
+
+        window.addEventListener('resize', resizeTree);
+
+        treePrompt.addEventListener('click', function () {
+            treePrompt.classList.add('hidden');
+            treeState = 'spiraling';
+            spiral = 0;
+            resizeTree();
+        });
+
+        function startTreeTyping() {
+            if (treeTypeStarted) return;
+            treeTypeStarted = true;
+            treeMessagePanel.classList.add('visible');
+            treeTypedText.textContent = '';
+            let i = 0;
+            const timer = setInterval(function () {
+                treeTypedText.textContent += treeMsg[i++];
+                if (i >= treeMsg.length) clearInterval(timer);
+            }, 36);
+        }
+
+        // Alfombra roja debajo del arbol
+        function drawRug(cx, baseY, treeH, alpha) {
+            if (alpha <= 0) return;
+            const rx = treeH * .68;
+            const ry = Math.max(26, treeH * .14);
+
+            tCtx.save();
+            tCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+            tCtx.globalAlpha = alpha;
+
+            // Sombra exterior
+            tCtx.fillStyle = 'rgba(0,0,0,.55)';
+            tCtx.beginPath();
+            tCtx.ellipse(cx, baseY + ry * .42, rx * 1.05, ry * .68, 0, 0, Math.PI * 2);
+            tCtx.fill();
+
+            // Cuerpo de la alfombra
+            const rugGrad = tCtx.createRadialGradient(cx, baseY + ry * .05, rx * .08, cx, baseY + ry * .25, rx);
+            rugGrad.addColorStop(0, '#c81e2b');
+            rugGrad.addColorStop(.65, '#8f121b');
+            rugGrad.addColorStop(1, '#4d070c');
+            tCtx.fillStyle = rugGrad;
+            tCtx.beginPath();
+            tCtx.ellipse(cx, baseY + ry * .25, rx, ry * .52, 0, 0, Math.PI * 2);
+            tCtx.fill();
+
+            // Borde dorado interior
+            tCtx.strokeStyle = 'rgba(250,226,156,.78)';
+            tCtx.lineWidth = 2.5;
+            tCtx.beginPath();
+            tCtx.ellipse(cx, baseY + ry * .25, rx * .88, ry * .42, 0, 0, Math.PI * 2);
+            tCtx.stroke();
+
+            tCtx.restore();
+        }
+
+        function drawTree(cx, baseY, sc, sp) {
+            const oy = baseY - .22 * sc;
+            const k = DPR * sc;
+            tCtx.setTransform(k, 0, 0, k, DPR * cx, DPR * oy);
+
+            // Tronco
+            tCtx.globalAlpha = Math.min(1, sp * 4);
+            let g = tCtx.createLinearGradient(-.04, 0, .04, 0);
+            g.addColorStop(0, '#1e0e05');
+            g.addColorStop(.4, '#7a4a26');
+            g.addColorStop(.6, '#5a3319');
+            g.addColorStop(1, '#1e0e05');
+            tCtx.fillStyle = g;
+            tCtx.fillRect(-.035, .03, .07, .2);
+
+            // Capas de ramas
+            for (let i = N - 1; i >= 0; i--) {
+                const rev = (N - 1 - i) / N * .6;
+                tCtx.globalAlpha = Math.min(1, Math.max(0, (sp - rev) * 6));
+                if (tCtx.globalAlpha <= 0) continue;
+
+                const T = -.95 + i * .13;
+                const B = T + .37;
+                const hw = tierHW[i];
+
+                g = tCtx.createLinearGradient(-hw, T, hw * .6, B);
+                g.addColorStop(0, '#1f7a45');
+                g.addColorStop(.55, '#0f4a2c');
+                g.addColorStop(1, '#052514');
+                tCtx.fillStyle = g;
+                tCtx.fill(tierPaths[i]);
+
+                tCtx.save();
+                tCtx.clip(tierPaths[i]);
+                tCtx.lineCap = 'round';
+                for (let s = 0; s < 3; s++) {
+                    tCtx.strokeStyle = SPRIG_COLORS[s];
+                    tCtx.lineWidth = .007;
+                    tCtx.stroke(tierSprigs[i][s]);
+                }
+                const sh = tCtx.createLinearGradient(0, B - .12, 0, B);
+                sh.addColorStop(0, 'rgba(0,10,4,0)');
+                sh.addColorStop(1, 'rgba(0,10,4,.55)');
+                tCtx.fillStyle = sh;
+                tCtx.fillRect(-hw, B - .12, hw * 2, .12);
+                tCtx.restore();
+            }
+            tCtx.globalAlpha = 1;
+        }
+
+        function renderTree() {
+            if (treeState !== 'waiting') {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                const mob = w <= 768;
+
+                treeTime += .045;
+                if (treeState === 'spiraling') {
+                    spiral += .009;
+                    if (spiral >= 1) {
+                        spiral = 1;
+                        treeState = 'revealed';
+                        startTreeTyping();
+                    }
+                } else {
+                    const tgt = mob ? 0 : Math.min(w * .21, 210);
+                    treeOffset += (tgt - treeOffset) * .05;
+                }
+
+                const cx = w / 2 + treeOffset;
+                const baseY = mob ? h * .56 : h * .8;
+                const treeH = mob ? Math.min(h * .42, 290) : Math.min(h * .62, 430);
+                const sc = treeH * .82;
+
+                tCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+                let g = tCtx.createRadialGradient(cx, baseY - treeH * .5, 10, cx, baseY - treeH * .4, treeH * 1.5);
+                g.addColorStop(0, '#173f35');
+                g.addColorStop(1, '#020408');
+                tCtx.fillStyle = g;
+                tCtx.fillRect(0, 0, w, h);
+
+                g = tCtx.createRadialGradient(cx, baseY, 2, cx, baseY, treeH * .9);
+                g.addColorStop(0, 'rgba(255,220,150,.28)');
+                g.addColorStop(1, 'rgba(255,220,150,0)');
+                tCtx.fillStyle = g;
+                tCtx.fillRect(0, 0, w, h);
+
+                // Alfombra y arbol principal
+                drawRug(cx, baseY, treeH, Math.min(1, spiral * 2.5));
+                drawTree(cx, baseY, sc, spiral);
+
+                // Esferas decorativas
+                for (const b of baubles) {
+                    const rev = (N - 1 - b.tier) / N * .6;
+                    const a = Math.min(1, Math.max(0, (spiral - rev) * 6));
+                    if (a <= 0) continue;
+                    tCtx.globalAlpha = a;
+                    const r = .011;
+                    const bg = tCtx.createRadialGradient(b.x - .004, b.y - .004, .001, b.x, b.y, r);
+                    bg.addColorStop(0, '#ffffff');
+                    bg.addColorStop(.25, b.c);
+                    bg.addColorStop(1, '#2a0a0a');
+                    tCtx.fillStyle = bg;
+                    tCtx.beginPath();
+                    tCtx.arc(b.x, b.y, r, 0, 6.283);
+                    tCtx.fill();
+                }
+                tCtx.globalAlpha = 1;
+
+                // Espiral dorada
+                tCtx.strokeStyle = 'rgba(250,226,156,.72)';
+                tCtx.lineWidth = .0035;
+                tCtx.beginPath();
+                const maxS = Math.floor(spiral * 120);
+                let tipX = 0, tipY = 0;
+                for (let s = 0; s <= maxS; s++) {
+                    const p = s / 120;
+                    const x = Math.sin(p * Math.PI * 10) * (1 - p) * .39;
+                    const y = -p;
+                    if (s === 0) tCtx.moveTo(x, y);
+                    else tCtx.lineTo(x, y);
+                    tipX = x;
+                    tipY = y;
+                }
+                tCtx.stroke();
+
+                if (spiral < 1) {
+                    tCtx.fillStyle = '#fff3b0';
+                    tCtx.shadowColor = '#facc15';
+                    tCtx.shadowBlur = 18;
+                    tCtx.beginPath();
+                    tCtx.arc(tipX, tipY, .012, 0, 6.283);
+                    tCtx.fill();
+                    tCtx.shadowBlur = 0;
+                } else {
+                    // Estrella en la punta
+                    tCtx.globalCompositeOperation = 'lighter';
+                    tCtx.globalAlpha = .7 + .3 * Math.sin(treeTime * 2);
+                    tCtx.drawImage(glowStar, -.2, -1.08 - .2, .4, .4);
+                    tCtx.globalAlpha = 1;
+                    tCtx.globalCompositeOperation = 'source-over';
+                    tCtx.fillStyle = '#fef08a';
+                    tCtx.beginPath();
+                    for (let i = 0; i < 10; i++) {
+                        const r = i % 2 ? .024 : .055;
+                        const a = -Math.PI / 2 + i * Math.PI / 5;
+                        const px = Math.cos(a) * r;
+                        const py = -1.08 + Math.sin(a) * r;
+                        if (i === 0) tCtx.moveTo(px, py);
+                        else tCtx.lineTo(px, py);
+                    }
+                    tCtx.closePath();
+                    tCtx.fill();
+                }
+
+                // Luces ritmicas
+                for (const l of lights) {
+                    if (l.p > spiral) continue;
+                    const x = Math.sin(l.a) * (1 - l.p) * .39;
+                    const y = -l.p;
+                    const pu = .5 + .5 * Math.sin(treeTime * 3 + l.ph);
+                    tCtx.globalCompositeOperation = 'lighter';
+                    tCtx.globalAlpha = .25 + .45 * pu;
+                    tCtx.drawImage(glows[l.c], x - .05, y - .05, .1, .1);
+                    tCtx.globalCompositeOperation = 'source-over';
+                    tCtx.globalAlpha = .55 + .45 * pu;
+                    tCtx.fillStyle = COLORS[l.c];
+                    tCtx.beginPath();
+                    tCtx.arc(x, y, .0095, 0, 6.283);
+                    tCtx.fill();
+                    tCtx.globalAlpha = .75 * pu + .15;
+                    tCtx.fillStyle = 'rgba(255,255,255,.8)';
+                    tCtx.beginPath();
+                    tCtx.arc(x - .003, y - .003, .0035, 0, 6.283);
+                    tCtx.fill();
+                }
+                tCtx.globalAlpha = 1;
+            }
+
+            requestAnimationFrame(renderTree);
+        }
+
+        resizeTree();
+        renderTree();
+    </script>
+</body>
+
+</html>

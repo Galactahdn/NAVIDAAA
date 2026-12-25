@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Radio Navideña - FELIZ NAVIDAD X</title>
+    <style>
+        :root {
+            --bg: #ffd6e4;
+            --ink: #000000;
+            --yellow: #ffd84d;
+            --btn-red: #8b1414;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        html,
+        body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: Georgia, "Times New Roman", serif;
+            color: var(--ink);
+            background: radial-gradient(ellipse at 50% 42%, #ffe9f0 0%, var(--bg) 62%, #f4bfd2 100%);
+        }
+
+        .back-btn {
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            z-index: 90;
+            padding: 8px 16px;
+            border-radius: 999px;
+            background: var(--btn-red);
+            color: #ffffff;
+            border: 2px solid var(--ink);
+            box-shadow: 3px 3px 0 var(--ink);
+            font: bold .88rem Georgia, serif;
+            text-decoration: none;
+        }
+
+        .scene {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 52px 16px 16px;
+            overflow-y: auto;
+        }
+
+        .title {
+            margin: 0 0 4px;
+            font-size: clamp(1.5rem, 4.4vw, 2.2rem);
+            letter-spacing: .12em;
+            text-align: center;
+        }
+
+        .stage {
+            position: relative;
+            width: min(92vw, 500px);
+            aspect-ratio: 1 / 1;
+            flex-shrink: 0;
+        }
+
+        #boombox {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            display: block;
+        }
+
+        .door {
+            transform-box: fill-box;
+            transform-origin: 50% 0%;
+            transition: transform .65s cubic-bezier(.5, 0, .3, 1), opacity .65s ease;
+        }
+
+        .door.open {
+            transform: scaleY(.04);
+            opacity: 0;
+        }
+
+        .notes-group {
+            opacity: 0;
+            transition: opacity .3s ease;
+            pointer-events: none;
+        }
+
+        #boombox.on .notes-group {
+            opacity: 1;
+        }
+
+        .bob,
+        .cone {
+            transform-box: fill-box;
+            transform-origin: center;
+        }
+
+        .led {
+            transition: fill .25s ease;
+        }
+
+        #boombox.on .cone {
+            animation: pulse .45s ease-in-out infinite alternate;
+        }
+
+        #boombox.on .bob {
+            animation: bob .8s ease-in-out infinite alternate;
+        }
+
+        #boombox.on .led {
+            fill: #ff2e2e;
+        }
+
+        @keyframes pulse {
+            from {
+                transform: scale(1);
+            }
+
+            to {
+                transform: scale(1.04);
+            }
+        }
+
+        @keyframes bob {
+            from {
+                transform: translateY(0);
+            }
+
+            to {
+                transform: translateY(-10px);
+            }
+        }
+
+        .hotspot {
+            position: absolute;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            z-index: 5;
+            padding: 0;
+        }
+
+        .hotspot:disabled {
+            cursor: default;
+            pointer-events: none;
+        }
+
+        .door-hotspot {
+            left: 36.5%;
+            top: 35.5%;
+            width: 27%;
+            height: 17.5%;
+        }
+
+        .deck-panel {
+            position: absolute;
+            left: 50%;
+            top: 63.5%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 12px;
+            z-index: 6;
+        }
+
+        .deck-btn {
+            width: 52px;
+            height: 52px;
+            border-radius: 14px;
+            border: 3px solid var(--ink);
+            font: bold 1.15rem/1 Georgia, serif;
+            color: #fff;
+            cursor: pointer;
+            box-shadow: 3px 3px 0 var(--ink);
+        }
+
+        .deck-btn:disabled {
+            opacity: .42;
+            cursor: default;
+        }
+
+        .deck-play {
+            background: #c92a2a;
+        }
+
+        .deck-stop {
+            background: #3b4252;
+        }
+
+        .deck-eject {
+            background: #2b6cb0;
+        }
+
+        .hint {
+            position: absolute;
+            left: 50%;
+            top: 1%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 7;
+            pointer-events: none;
+        }
+
+        .hint.hidden {
+            opacity: 0;
+        }
+
+        .pill {
+            padding: 6px 16px;
+            border-radius: 999px;
+            background: var(--yellow);
+            border: 2.5px solid var(--ink);
+            box-shadow: 3px 3px 0 var(--ink);
+            font-weight: bold;
+            font-size: .88rem;
+        }
+
+        .arrow {
+            width: 34px;
+            height: 78px;
+            margin-top: 4px;
+            overflow: visible;
+        }
+
+        .drop-guide {
+            position: absolute;
+            left: 36.2%;
+            top: 35.2%;
+            width: 27.6%;
+            height: 18%;
+            border: 3px dashed var(--yellow);
+            border-radius: 14px;
+            background: rgba(255, 216, 77, .18);
+            display: none;
+            z-index: 4;
+            pointer-events: none;
+        }
+
+        .drop-guide.show {
+            display: block;
+        }
+
+        .tray {
+            position: relative;
+            width: min(92vw, 340px);
+            min-height: 92px;
+            margin-top: -8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            z-index: 20;
+        }
+
+        .drag-label {
+            padding: 4px 12px;
+            border-radius: 999px;
+            background: var(--yellow);
+            border: 2px solid var(--ink);
+            box-shadow: 2px 2px 0 var(--ink);
+            font-size: .82rem;
+            font-weight: bold;
+            display: none;
+        }
+
+        .drag-label.show {
+            display: inline-block;
+        }
+
+        .cassette-drag {
+            width: 146px;
+            height: 86px;
+            cursor: grab;
+            touch-action: none;
+            display: none;
+            z-index: 50;
+            filter: drop-shadow(3px 3px 0 #000);
+        }
+
+        .cassette-drag.show {
+            display: block;
+        }
+
+        .cassette-drag.dragging {
+            cursor: grabbing;
+            position: fixed;
+            z-index: 1000;
+            transform: scale(1.06);
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            margin-top: 6px;
+        }
+
+        .status {
+            margin: 0;
+            font-style: italic;
+            font-size: .95rem;
+            text-align: center;
+        }
+
+        .play {
+            padding: 9px 26px;
+            border-radius: 999px;
+            border: 2.5px solid var(--ink);
+            background: var(--btn-red);
+            color: #fff;
+            font: bold .92rem Georgia, serif;
+            cursor: pointer;
+            box-shadow: 3px 3px 0 var(--ink);
+            text-decoration: none;
+            display: none;
+        }
+
+        .play.show {
+            display: inline-block;
+        }
+
+        .audio-error {
+            display: none;
+            margin: 0;
+            padding: 8px 12px;
+            max-width: 420px;
+            border-radius: 10px;
+            border: 2px solid #000;
+            background: #fff7c7;
+            color: #000;
+            font-size: .82rem;
+            line-height: 1.4;
+            text-align: center;
+        }
+
+        .audio-error.show {
+            display: block;
+        }
+    </style>
+</head>
+
+<body>
+    <a class="back-btn" href="../index.html">Volver al menú</a>
+
+    <main class="scene">
+        <h1 class="title">RADIO NAVIDEÑA</h1>
+
+        <div class="stage">
+            <div class="drop-guide" id="dropGuide"></div>
+            <button class="hotspot door-hotspot" id="doorBtn" type="button" aria-label="Abrir tapa"></button>
+
+            <div class="deck-panel" role="group" aria-label="Controles de la radio">
+                <button class="deck-btn deck-play" id="deckPlayBtn" type="button" disabled
+                    title="Play / Pausa">▶</button>
+                <button class="deck-btn deck-stop" id="deckStopBtn" type="button" disabled title="Stop">■</button>
+                <button class="deck-btn deck-eject" id="deckEjectBtn" type="button" disabled title="Expulsar">⏏</button>
+            </div>
+
+            <div class="hint" id="hint">
+                <span class="pill">Presioname</span>
+                <svg class="arrow" viewBox="0 0 34 78" aria-hidden="true">
+                    <path d="M17 2 V58" fill="none" stroke="#000" stroke-width="8" stroke-linecap="round" />
+                    <path d="M17 2 V58" fill="none" stroke="#ffd84d" stroke-width="4" stroke-linecap="round" />
+                    <path d="M5 44 L17 70 L29 44" fill="none" stroke="#000" stroke-width="8" stroke-linejoin="round" />
+                    <path d="M5 44 L17 70 L29 44" fill="none" stroke="#ffd84d" stroke-width="4"
+                        stroke-linejoin="round" />
+                </svg>
+            </div>
+
+            <svg id="boombox" viewBox="0 0 740 740" overflow="visible" role="img" aria-label="Radio dibujada">
+                <defs>
+                    <g id="note">
+                        <ellipse cx="0" cy="0" rx="11" ry="8" transform="rotate(-18)" />
+                        <path d="M9 -2 V-48 Q26 -40 24 -22" fill="none" stroke-width="5" stroke-linecap="round" />
+                    </g>
+                </defs>
+                <ellipse cx="370" cy="610" rx="235" ry="22" fill="#000" opacity=".16" />
+                <g class="notes-group" fill="#000" stroke="#000" stroke-width="2">
+                    <g transform="translate(88 235) scale(1.15)">
+                        <use href="#note" class="bob" />
+                    </g>
+                    <g transform="translate(120 355) scale(1)">
+                        <use href="#note" class="bob" />
+                    </g>
+                    <g transform="translate(632 215) scale(1.2)">
+                        <use href="#note" class="bob" />
+                    </g>
+                    <g transform="translate(656 335) scale(1.05)">
+                        <use href="#note" class="bob" />
+                    </g>
+                </g>
+                <line x1="540" y1="275" x2="645" y2="120" stroke="#000" stroke-width="7" stroke-linecap="round" />
+                <circle cx="645" cy="120" r="10" fill="#ffd84d" stroke="#000" stroke-width="4" />
+                <path d="M235 275 V215 Q235 185 268 185 H472 Q505 185 505 215 V275" fill="none" stroke="#000"
+                    stroke-width="38" stroke-linecap="round" />
+                <path d="M235 275 V215 Q235 185 268 185 H472 Q505 185 505 215 V275" fill="none" stroke="#d93829"
+                    stroke-width="24" stroke-linecap="round" />
+                <rect x="115" y="275" width="510" height="315" rx="34" fill="#d1d5db" stroke="#000" stroke-width="8" />
+                <rect x="115" y="302" width="510" height="24" fill="#d93829" stroke="#000" stroke-width="5" />
+                <circle cx="195" cy="462" r="62" fill="#374151" stroke="#000" stroke-width="7" />
+                <circle class="cone" cx="195" cy="462" r="44" fill="#6b7280" stroke="#000" stroke-width="5" />
+                <circle cx="195" cy="462" r="16" fill="#000" />
+                <circle cx="545" cy="462" r="62" fill="#374151" stroke="#000" stroke-width="7" />
+                <circle class="cone" cx="545" cy="462" r="44" fill="#6b7280" stroke="#000" stroke-width="5" />
+                <circle cx="545" cy="462" r="16" fill="#000" />
+                <rect id="slotRect" x="272" y="264" width="196" height="126" rx="14" fill="#1f2937" stroke="#000"
+                    stroke-width="7" />
+                <g id="door" class="door">
+                    <rect x="272" y="264" width="196" height="126" rx="14" fill="#4b5563" stroke="#000"
+                        stroke-width="7" />
+                    <rect x="296" y="294" width="148" height="48" rx="8" fill="#6b7280" stroke="#000"
+                        stroke-width="4" />
+                </g>
+                <rect x="305" y="416" width="130" height="22" rx="6" fill="#e5e7eb" stroke="#000" stroke-width="4" />
+                <circle class="led" cx="370" cy="542" r="9" fill="#4b5563" stroke="#000" stroke-width="4" />
+            </svg>
+        </div>
+
+        <div class="tray">
+            <span class="drag-label" id="dragLabel">Arrastra el casete hacia el hueco</span>
+            <div class="cassette-drag" id="cassetteDrag" role="button" aria-label="Casete arrastrable">
+                <svg viewBox="0 0 172 100" width="100%" height="100%">
+                    <rect x="3" y="3" width="166" height="94" rx="10" fill="#ffd84d" stroke="#000" stroke-width="5" />
+                    <rect x="22" y="14" width="128" height="28" rx="4" fill="#e5e7eb" stroke="#000" stroke-width="3" />
+                    <rect x="24" y="48" width="124" height="40" rx="6" fill="#1f2937" stroke="#000" stroke-width="3" />
+                    <circle cx="56" cy="68" r="14" fill="#e5e7eb" stroke="#000" stroke-width="3" />
+                    <circle cx="116" cy="68" r="14" fill="#e5e7eb" stroke="#000" stroke-width="3" />
+                </svg>
+            </div>
+        </div>
+
+        <div class="controls">
+            <p class="status" id="status">Toca la tapa de la radio para abrirla</p>
+            <button class="play" id="playBtn" type="button">PLAY</button>
+            <p class="audio-error" id="audioError" aria-live="polite"></p>
+        </div>
+    </main>
+
+    <!-- Audio local (ruta real verificada en assets/) -->
+    <audio id="audioPlayer" loop preload="auto">
+        <source src="../assets/Feliznavidad.mp3" type="audio/mpeg" />
+    </audio>
+
+    <script src="../data/sesionesDb.js"></script>
+    <script>
+        const $ = id => document.getElementById(id);
+        const svg = $('boombox'), door = $('door'), doorBtn = $('doorBtn'), hint = $('hint');
+        const dropGuide = $('dropGuide'), slotRectEl = $('slotRect');
+        const cassetteDrag = $('cassetteDrag'), dragLabel = $('dragLabel');
+        const deckPlayBtn = $('deckPlayBtn'), deckStopBtn = $('deckStopBtn'), deckEjectBtn = $('deckEjectBtn');
+        const playBtn = $('playBtn'), status = $('status'), audio = $('audioPlayer');
+        const audioError = $('audioError');
+
+        // Sesión activa (opcional): solo personaliza título.
+        const sesionActiva = window.NavidadSession ? window.NavidadSession.getActiveSession() : null;
+        const nombreSesion = sesionActiva ? sesionActiva.name : '';
+        if (nombreSesion) {
+            document.title = 'Radio Navideña - ' + nombreSesion;
+            const titleEl = document.querySelector('.title');
+            if (titleEl) titleEl.textContent = 'RADIO NAVIDEÑA · ' + nombreSesion.toUpperCase();
+        }
+
+        let state = 'closed'; // closed | waiting | closing | ready | playing
+        let dragging = false, offsetX = 0, offsetY = 0;
+
+        function setDeckEnabled(enabled) {
+            deckPlayBtn.disabled = !enabled;
+            deckStopBtn.disabled = !enabled;
+            deckEjectBtn.disabled = !enabled;
+        }
+
+        function syncPlayUI(isPlaying) {
+            deckPlayBtn.textContent = isPlaying ? '❚❚' : '▶';
+            playBtn.textContent = isPlaying ? 'PAUSA' : 'PLAY';
+            svg.classList.toggle('on', isPlaying);
+        }
+
+        function showAudioError(msg) {
+            audioError.textContent = msg;
+            audioError.classList.add('show');
+        }
+
+        function clearAudioError() {
+            audioError.textContent = '';
+            audioError.classList.remove('show');
+        }
+
+        function audioSourcePath() {
+            const src = audio.querySelector('source');
+            return (src && src.getAttribute('src')) || audio.currentSrc || '(sin fuente)';
+        }
+
+        audio.addEventListener('error', function () {
+            // No romper la UI: mostrar mensaje claro.
+            if (state === 'playing') {
+                state = 'ready';
+                syncPlayUI(false);
+            }
+            showAudioError('No se pudo cargar el audio (' + audioSourcePath() + '). Verifica que el archivo exista y la ruta sea correcta.');
+        });
+
+        function openDoor() {
+            if (state !== 'closed') return;
+            state = 'waiting';
+            doorBtn.disabled = true;
+            hint.classList.add('hidden');
+            door.classList.add('open');
+            dropGuide.classList.add('show');
+            cassetteDrag.classList.add('show');
+            dragLabel.classList.add('show');
+            status.textContent = 'Arrastra el casete de abajo hacia el hueco abierto';
+        }
+
+        cassetteDrag.addEventListener('pointerdown', e => {
+            if (state !== 'waiting') return;
+            dragging = true;
+            const r = cassetteDrag.getBoundingClientRect();
+            offsetX = e.clientX - r.left;
+            offsetY = e.clientY - r.top;
+            cassetteDrag.classList.add('dragging');
+            cassetteDrag.style.left = r.left + 'px';
+            cassetteDrag.style.top = r.top + 'px';
+            cassetteDrag.setPointerCapture(e.pointerId);
+        });
+
+        cassetteDrag.addEventListener('pointermove', e => {
+            if (!dragging) return;
+            cassetteDrag.style.left = (e.clientX - offsetX) + 'px';
+            cassetteDrag.style.top = (e.clientY - offsetY) + 'px';
+        });
+
+        function cancelDrag() {
+            if (!dragging) return;
+            dragging = false;
+            cassetteDrag.classList.remove('dragging');
+            cassetteDrag.style.left = '';
+            cassetteDrag.style.top = '';
+        }
+
+        cassetteDrag.addEventListener('pointercancel', cancelDrag);
+
+        cassetteDrag.addEventListener('pointerup', e => {
+            if (!dragging) return;
+            dragging = false;
+            cassetteDrag.classList.remove('dragging');
+            cassetteDrag.style.left = '';
+            cassetteDrag.style.top = '';
+            const slot = slotRectEl.getBoundingClientRect();
+            const pad = 45;
+            const inside = e.clientX >= slot.left - pad && e.clientX <= slot.right + pad &&
+                e.clientY >= slot.top - pad && e.clientY <= slot.bottom + pad;
+            if (!inside) {
+                status.textContent = 'Suelta el casete dentro del hueco abierto';
+                return;
+            }
+            state = 'closing';
+            dropGuide.classList.remove('show');
+            cassetteDrag.classList.remove('show');
+            dragLabel.classList.remove('show');
+            door.classList.remove('open');
+            status.textContent = 'Cerrando tapa...';
+            setTimeout(() => {
+                state = 'ready';
+                syncPlayUI(false);
+                setDeckEnabled(true);
+                playBtn.classList.add('show');
+                clearAudioError();
+                status.textContent = 'Listo. Presiona ▶ para escuchar';
+            }, 680);
+        });
+
+        async function togglePlay() {
+            if (state === 'playing') { stopPlayback(false); return; }
+            if (state !== 'ready') return;
+            clearAudioError();
+            // Reproducción directa desde el clic del usuario.
+            try {
+                const p = audio.play();
+                if (p && typeof p.then === 'function') await p;
+                state = 'playing';
+                syncPlayUI(true);
+                status.textContent = 'Sonando: canción navideña';
+            } catch (err) {
+                state = 'ready';
+                syncPlayUI(false);
+                const detail = (err && err.name) ? err.name : 'Error';
+                showAudioError('No se pudo reproducir el audio (' + detail + '). Revisa la ruta: ' + audioSourcePath());
+                status.textContent = 'No se pudo reproducir. Revisa el archivo de audio.';
+            }
+        }
+
+        function stopPlayback(resetTime) {
+            audio.pause();
+            if (resetTime) audio.currentTime = 0;
+            if (state === 'playing' || state === 'ready') {
+                state = 'ready';
+                syncPlayUI(false);
+                status.textContent = resetTime
+                    ? 'Detenido. Presiona ▶ para escuchar de nuevo'
+                    : 'Pausado. Presiona ▶ para continuar';
+            }
+        }
+
+        function stop() {
+            if (state !== 'playing' && state !== 'ready') return;
+            stopPlayback(true);
+        }
+
+        function eject() {
+            if (state !== 'ready' && state !== 'playing') return;
+            // Detener y expulsar sin dejar estados desincronizados.
+            audio.pause();
+            audio.currentTime = 0;
+            syncPlayUI(false);
+            setDeckEnabled(false);
+            playBtn.classList.remove('show');
+            state = 'waiting';
+            door.classList.add('open');
+            dropGuide.classList.add('show');
+            cassetteDrag.classList.add('show');
+            dragLabel.classList.add('show');
+            clearAudioError();
+            status.textContent = 'Casete expulsado. Arrastralo de nuevo';
+        }
+
+        // Si el audio termina por cualquier motivo, sincronizar UI.
+        audio.addEventListener('ended', function () {
+            if (state === 'playing') {
+                state = 'ready';
+                syncPlayUI(false);
+                status.textContent = 'Listo. Presiona ▶ para escuchar de nuevo';
+            }
+        });
+
+        doorBtn.addEventListener('click', openDoor);
+        playBtn.addEventListener('click', togglePlay);
+        deckPlayBtn.addEventListener('click', togglePlay);
+        deckStopBtn.addEventListener('click', stop);
+        deckEjectBtn.addEventListener('click', eject);
+    </script>
+</body>
+
+</html>

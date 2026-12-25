@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FELIZ NAVIDAD</title>
+    <style>
+        /* Variables de color */
+        :root {
+            --cream: #f6e8d5;
+            --cream-line: #e2cfb4;
+            --red: #a61c1c;
+            --red-dark: #6f1010;
+            --gold: #d4af37;
+            --ink: #5a3b22;
+            --session-accent: #a61c1c;
+            --session-soft: #fff8ef;
+            --session-frame: #d4af37;
+        }
+
+        * { box-sizing: border-box; }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            min-height: 100%;
+            font-family: Georgia, "Times New Roman", serif;
+            background: repeating-linear-gradient(90deg, var(--cream) 0 42px, var(--cream-line) 42px 44px);
+            color: var(--ink);
+            overflow-x: hidden;
+        }
+
+        /* Gate de acceso por contraseña */
+        .gate {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: radial-gradient(circle at 50% 45%, rgba(246, 232, 213, .96), rgba(111, 16, 16, .40));
+            backdrop-filter: blur(4px);
+        }
+        .gate.hidden { display: none; }
+        .gate-card {
+            width: min(92vw, 420px);
+            padding: 28px 24px 22px;
+            border-radius: 18px;
+            background: rgba(255, 250, 242, .97);
+            border: 2px solid rgba(166, 28, 28, .28);
+            box-shadow: 0 18px 40px rgba(55, 18, 10, .22);
+            text-align: center;
+        }
+        .gate-kicker {
+            margin: 0 0 6px;
+            font-size: .78rem;
+            letter-spacing: .18em;
+            text-transform: uppercase;
+            color: #8a5a3a;
+        }
+        .gate-title {
+            margin: 0 0 8px;
+            font-size: clamp(1.6rem, 5vw, 2.2rem);
+            color: #a61c1c;
+            letter-spacing: .06em;
+        }
+        .gate-sub {
+            margin: 0 0 16px;
+            font-size: .95rem;
+            line-height: 1.5;
+            color: #6a4a2a;
+        }
+        .gate-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 700;
+            font-size: .92rem;
+            color: #6f2a18;
+        }
+        .gate-row { display: flex; gap: 8px; }
+        .gate-input {
+            flex: 1;
+            min-width: 0;
+            padding: 11px 12px;
+            border-radius: 10px;
+            border: 2px solid #d8c2a4;
+            background: #fffdf9;
+            color: #4a2a18;
+            font: 1rem Georgia, "Times New Roman", serif;
+            outline: none;
+        }
+        .gate-input:focus { border-color: #b85a4a; box-shadow: 0 0 0 3px rgba(184,90,74,.12); }
+        .gate-btn {
+            padding: 11px 16px;
+            border-radius: 10px;
+            border: 2px solid #6f1010;
+            background: linear-gradient(180deg, #c82828, #8f1717);
+            color: #fff;
+            font: bold .92rem Georgia, "Times New Roman", serif;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .gate-status {
+            min-height: 1.2em;
+            margin: 10px 0 0;
+            font-size: .86rem;
+            line-height: 1.35;
+            color: #8a2a1f;
+        }
+        .gate-status.ok { color: #2f6a3a; }
+
+        /* Menu principal */
+        .menu-page {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px 16px 36px;
+        }
+
+        .menu-header {
+            text-align: center;
+            margin-bottom: 8px;
+            max-width: 760px;
+        }
+
+        .session-pill {
+            display: inline-block;
+            margin-bottom: 10px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: var(--session-soft);
+            border: 1px solid var(--session-frame);
+            color: #6a4a2a;
+            font-size: .8rem;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+        }
+
+        .menu-title {
+            margin: 0;
+            font-size: clamp(1.9rem, 5.4vw, 3.1rem);
+            font-weight: 900;
+            letter-spacing: .10em;
+            color: var(--session-accent);
+            text-shadow: 0 2px 0 rgba(255, 255, 255, .75), 0 4px 12px rgba(90, 59, 34, .18);
+        }
+
+        .menu-subtitle {
+            margin: 6px 0 0;
+            font-size: clamp(.95rem, 2.4vw, 1.15rem);
+            font-style: italic;
+            color: var(--ink);
+            letter-spacing: .06em;
+        }
+
+        /* Distribucion libre en rombo sin marco de cajon */
+        .diamond-menu {
+            position: relative;
+            width: min(96vw, 820px);
+            height: min(80vh, 630px);
+            min-height: 500px;
+        }
+
+        .menu-item {
+            position: absolute;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 6px;
+            text-decoration: none;
+            transition: transform .25s ease, filter .25s ease;
+        }
+
+        .menu-item img {
+            width: clamp(145px, 27vw, 225px);
+            height: clamp(145px, 27vw, 225px);
+            object-fit: contain;
+            filter: drop-shadow(0 12px 14px rgba(55, 28, 10, .32));
+        }
+
+        .menu-item img.blend-cutout { mix-blend-mode: multiply; }
+
+        /* Esfera mas grande para destacar */
+        .item-sphere img {
+            width: clamp(195px, 36vw, 305px);
+            height: clamp(195px, 36vw, 305px);
+        }
+
+        /* Posiciones en rombo */
+        .item-star { top: 1%; left: 50%; transform: translateX(-50%) rotate(-6deg); }
+        .item-star:hover { transform: translateX(-50%) translateY(-8px) rotate(-1deg) scale(1.06); }
+        .item-candle { top: 49%; left: 14%; transform: translate(-50%, -50%) rotate(-10deg); }
+        .item-candle:hover { transform: translate(-50%, -56%) rotate(-4deg) scale(1.06); }
+        .item-sphere { top: 51%; left: 85%; transform: translate(-50%, -50%) rotate(9deg); }
+        .item-sphere:hover { transform: translate(-50%, -56%) rotate(3deg) scale(1.06); }
+        .item-cassette { bottom: 0; left: 50%; transform: translateX(-50%) rotate(5deg); }
+        .item-cassette:hover { transform: translateX(-50%) translateY(-8px) rotate(1deg) scale(1.06); }
+
+        /* Controles discretos */
+        .music-toggle {
+            position: fixed;
+            right: 14px;
+            bottom: 14px;
+            z-index: 40;
+            width: 42px;
+            height: 42px;
+            border-radius: 999px;
+            border: 1.5px solid rgba(90, 59, 34, .35);
+            background: rgba(255, 248, 239, .88);
+            color: #6a4a2a;
+            font: 18px/1 Georgia, "Times New Roman", serif;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(55, 28, 10, .12);
+            opacity: .85;
+        }
+        .music-toggle:hover { opacity: 1; }
+        .music-toggle[aria-pressed="true"] { color: #a61c1c; border-color: rgba(166, 28, 28, .35); }
+        .session-logout {
+            right: 62px;
+            width: auto;
+            padding: 0 12px;
+            font-size: .72rem;
+            letter-spacing: .02em;
+        }
+
+        @media (max-width:600px) {
+            .diamond-menu { height: 540px; min-height: 480px; }
+            .menu-item img { width: clamp(120px, 32vw, 160px); height: clamp(120px, 32vw, 160px); }
+            .item-sphere img { width: clamp(165px, 44vw, 225px); height: clamp(165px, 44vw, 225px); }
+            .item-candle { left: 18%; }
+            .item-sphere { left: 82%; }
+            .gate-row { flex-direction: column; }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Acceso por contraseña (se pide al entrar) -->
+    <div class="gate" id="gate">
+        <div class="gate-card">
+            <p class="gate-kicker">Navidad</p>
+            <h2 class="gate-title">Feliz Navidad</h2>
+            <p class="gate-sub">Ingresa tu contraseña para entrar.</p>
+            <label class="gate-label" for="passInput">Contraseña</label>
+            <div class="gate-row">
+                <input class="gate-input" id="passInput" type="password" autocomplete="off" spellcheck="false"
+                    placeholder="Escribe tu contraseña" />
+                <button class="gate-btn" id="passBtn" type="button">Entrar</button>
+            </div>
+            <p class="gate-status" id="gateStatus" aria-live="polite"></p>
+        </div>
+    </div>
+
+    <!-- Menu principal -->
+    <main class="menu-page" id="menuPage">
+        <header class="menu-header">
+            <div class="session-pill" id="sessionPill">Carta navideña</div>
+            <h1 class="menu-title" id="menuTitle">FELIZ NAVIDAD</h1>
+            <p class="menu-subtitle">presiona cualquiera</p>
+        </header>
+
+        <nav class="diamond-menu" aria-label="Menu de objetos navidenos">
+            <!-- Arriba -->
+            <a class="menu-item item-star" href="pages/estrella.html" aria-label="Estrella" title="Estrella">
+                <img class="blend-cutout" src="img/estrella.png" alt="Estrella" />
+            </a>
+
+            <!-- Izquierda -->
+            <a class="menu-item item-candle" href="pages/vela.html" aria-label="Vela" title="Vela">
+                <img class="blend-cutout" src="img/vela.png" alt="Vela" />
+            </a>
+
+            <!-- Derecha -->
+            <a class="menu-item item-sphere" href="pages/esfera.html" aria-label="Esfera" title="Esfera">
+                <img class="blend-cutout" src="img/esfera.png" alt="Esfera" />
+            </a>
+
+            <!-- Abajo -->
+            <a class="menu-item item-cassette" href="pages/musica.html" aria-label="Musica" title="Musica">
+                <img class="blend-cutout" src="img/casete.png" alt="Musica" />
+            </a>
+        </nav>
+    </main>
+
+    <!-- Música de fondo local (inicia en la primera interacción del usuario) -->
+    <audio id="bgMusic" loop preload="auto">
+        <source src="assets/fondo.mp3" type="audio/mpeg" />
+    </audio>
+    <button class="music-toggle" id="musicToggle" type="button" aria-pressed="false"
+        aria-label="Activar o silenciar musica" title="Musica">♪</button>
+    <button class="music-toggle session-logout" id="logoutBtn" type="button" aria-label="Cerrar sesion"
+        title="Cerrar sesion">Salir</button>
+
+    <script src="data/sesionesDb.js"></script>
+    <script>
+        // Música de fondo: autoplay bloqueado por navegador, se inicia en el primer clic/toque.
+        (function () {
+            const audio = document.getElementById('bgMusic');
+            const btn = document.getElementById('musicToggle');
+            let started = false;
+
+            function sync() {
+                const on = !audio.paused;
+                btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+                btn.textContent = on ? '♪' : '🔇';
+                btn.title = on ? 'Silenciar musica' : 'Activar musica';
+            }
+
+            async function startOnce(e) {
+                if (started || !audio.paused) return;
+                if (e && btn.contains(e.target)) return; // el botón maneja su propio click
+                started = true;
+                try { await audio.play(); } catch (err) { started = false; }
+                sync();
+            }
+
+            document.addEventListener('pointerdown', startOnce, { capture: true });
+            btn.addEventListener('click', async function (e) {
+                e.stopPropagation();
+                if (audio.paused) {
+                    try { await audio.play(); started = true; } catch (err) { /* ruta/archivo no disponible */ }
+                } else {
+                    audio.pause();
+                }
+                sync();
+            });
+            audio.addEventListener('error', sync);
+            sync();
+        })();
+
+        // Acceso por contraseña + sesión activa + cerrar sesión.
+        (function () {
+            const gate = document.getElementById('gate');
+            const passInput = document.getElementById('passInput');
+            const passBtn = document.getElementById('passBtn');
+            const gateStatus = document.getElementById('gateStatus');
+            const menuTitle = document.getElementById('menuTitle');
+            const sessionPill = document.getElementById('sessionPill');
+            const logoutBtn = document.getElementById('logoutBtn');
+
+            function setStatus(msg, ok) {
+                gateStatus.textContent = msg || '';
+                gateStatus.className = 'gate-status' + (ok ? ' ok' : '');
+            }
+
+            function applySession(session) {
+                if (!session) {
+                    document.title = 'FELIZ NAVIDAD';
+                    menuTitle.textContent = 'FELIZ NAVIDAD';
+                    sessionPill.textContent = 'Carta navideña';
+                    document.documentElement.style.setProperty('--session-accent', '#a61c1c');
+                    document.documentElement.style.setProperty('--session-soft', '#fff8ef');
+                    document.documentElement.style.setProperty('--session-frame', '#d4af37');
+                    return;
+                }
+                const name = session.name || '';
+                const upper = name.toUpperCase();
+                document.title = 'FELIZ NAVIDAD ' + upper;
+                menuTitle.textContent = 'FELIZ NAVIDAD ' + upper;
+                sessionPill.textContent = 'Sesion de ' + name;
+                const t = session.theme || {};
+                document.documentElement.style.setProperty('--session-accent', t.accent || '#a61c1c');
+                document.documentElement.style.setProperty('--session-soft', t.soft || '#fff8ef');
+                document.documentElement.style.setProperty('--session-frame', t.frame || '#d4af37');
+            }
+
+            function showGate() {
+                gate.classList.remove('hidden');
+                passInput.value = '';
+                setStatus('', false);
+                passInput.focus();
+            }
+
+            function hideGate() {
+                gate.classList.add('hidden');
+            }
+
+            function enterWithPassword() {
+                const raw = passInput.value || '';
+                if (!raw.trim()) {
+                    setStatus('Escribe la contraseña para continuar.', false);
+                    passInput.focus();
+                    return;
+                }
+                const session = window.NavidadSession.findByPass(raw);
+                if (!session) {
+                    setStatus('Contraseña no valida. Revisa e intenta de nuevo.', false);
+                    return;
+                }
+                window.NavidadSession.setActive(session.name);
+                applySession(session);
+                hideGate();
+            }
+
+            // Estado inicial: si ya hay sesión activa, entrar directo.
+            const active = window.NavidadSession.getActiveSession();
+            if (active) {
+                applySession(active);
+                hideGate();
+            } else {
+                applySession(null);
+                showGate();
+            }
+
+            passBtn.addEventListener('click', enterWithPassword);
+            passInput.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); enterWithPassword(); }
+            });
+
+            // Cerrar sesión: limpia solo la sesión activa (no borra cartas consumidas).
+            logoutBtn.addEventListener('click', function () {
+                try { window.NavidadSession.clearActive(); } catch (e) {}
+                applySession(null);
+                showGate();
+            });
+        })();
+    </script>
+</body>
+
+</html>

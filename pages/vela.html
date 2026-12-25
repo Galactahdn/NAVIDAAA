@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>La Vela</title>
+    <style>
+        /* ===== VARIABLES Y TEXTURAS ===== */
+        :root {
+            --lx: 50%;
+            --ly: 62%;
+            --fx: 56%;
+            --fy: 60%;
+            --light-r: 150px;
+            --paper: #f1dfbd;
+            --ink: #3d2210;
+            /* Grano fino reutilizable (ruido SVG embebido) */
+            --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.2 0 0 0 0 0.1 0 0 0 0 0.03 0 0 0 .32 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html,
+        body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: Georgia, "Times New Roman", serif;
+            background: #070504;
+            color: #fff8ea;
+        }
+
+        .back-btn {
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            z-index: 90;
+            padding: 8px 16px;
+            border-radius: 999px;
+            background: #8b1414;
+            color: #ffffff;
+            border: 2px solid #000000;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, .55);
+            font: bold .88rem Georgia, serif;
+            text-decoration: none;
+            transition: transform .2s ease;
+        }
+
+        .back-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .logout-btn {
+            left: auto;
+            right: 16px;
+            cursor: pointer;
+            font: bold .78rem Georgia, serif;
+            padding: 8px 14px;
+        }
+
+        /* ===== HABITACION ===== */
+        .room {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            cursor: none;
+            background:
+                var(--grain),
+                repeating-linear-gradient(180deg,
+                    rgba(255, 210, 160, .05) 0 2px,
+                    rgba(0, 0, 0, .4) 2px 58px,
+                    rgba(0, 0, 0, .6) 58px 61px),
+                radial-gradient(ellipse at 54% 58%, #59351e 0%, #2d190e 52%, #140b06 100%);
+        }
+
+        .room.shown {
+            cursor: default;
+        }
+
+        .room.ended {
+            cursor: default;
+        }
+
+        /* Vigas del techo con grano y sombra */
+        .ceiling {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 82px;
+            background:
+                var(--grain),
+                repeating-linear-gradient(90deg, #1a0e08 0 18px, #2c180e 18px 26px, #160b06 26px 220px),
+                linear-gradient(180deg, #120905, #2b170d 75%, rgba(0, 0, 0, 0));
+            box-shadow: 0 16px 30px rgba(0, 0, 0, .7);
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        /* Guirnalda con bombillas que brillan */
+        .garland {
+            position: absolute;
+            top: 10px;
+            left: 0;
+            right: 0;
+            height: 92px;
+            z-index: 4;
+            pointer-events: none;
+            filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .5));
+        }
+
+        .garland .bulb {
+            filter: drop-shadow(0 0 6px rgba(255, 210, 100, .95));
+        }
+
+        .top-caption {
+            position: fixed;
+            top: 58px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(92vw, 760px);
+            text-align: center;
+            z-index: 70;
+            font-size: clamp(.92rem, 2.2vw, 1.15rem);
+            color: #f7ebd3;
+            text-shadow: 0 2px 12px rgba(0, 0, 0, .95);
+            pointer-events: none;
+            transition: opacity .7s ease;
+        }
+
+        .room.shown .top-caption {
+            opacity: 0;
+        }
+
+        /* Arbol: canvas de alta calidad */
+        #treePropCanvas {
+            position: absolute;
+            left: clamp(-10px, 2vw, 36px);
+            bottom: 15%;
+            width: clamp(220px, 36vw, 410px);
+            height: clamp(300px, 62vh, 520px);
+            z-index: 4;
+            pointer-events: none;
+        }
+
+        /* Regalos al pie del arbol con sombra de contacto */
+        .gifts {
+            position: absolute;
+            left: clamp(18px, 5vw, 76px);
+            bottom: 14%;
+            width: clamp(150px, 24vw, 260px);
+            height: 90px;
+            z-index: 5;
+            pointer-events: none;
+            filter: drop-shadow(0 8px 6px rgba(0, 0, 0, .6));
+        }
+
+        /* Ventana nevada con cristal y reflejo */
+        .window-prop {
+            position: absolute;
+            right: clamp(16px, 5vw, 76px);
+            top: clamp(108px, 19vh, 165px);
+            width: clamp(135px, 22vw, 245px);
+            height: clamp(180px, 34vh, 300px);
+            border-radius: 8px;
+            border: 12px solid #2f1a0f;
+            background:
+                radial-gradient(circle at 76% 18%, rgba(255, 250, 235, .95) 0 18px, rgba(200, 220, 255, .22) 26px, transparent 56%),
+                linear-gradient(180deg, #0f1f3d 0%, #263d61 62%, #cbd9ea 100%);
+            box-shadow: 0 18px 34px rgba(0, 0, 0, .7), inset 0 0 26px rgba(0, 0, 0, .6);
+            overflow: hidden;
+            z-index: 4;
+            pointer-events: none;
+        }
+
+        .window-prop::before,
+        .window-prop::after {
+            content: "";
+            position: absolute;
+            background: #2f1a0f;
+            z-index: 3;
+        }
+
+        .window-prop::before {
+            top: 0;
+            bottom: 0;
+            left: 50%;
+            width: 9px;
+            transform: translateX(-50%);
+        }
+
+        .window-prop::after {
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 9px;
+            transform: translateY(-50%);
+        }
+
+        .snow-dot {
+            position: absolute;
+            border-radius: 50%;
+            background: #ffffff;
+            opacity: .85;
+            animation: snowFall linear infinite;
+        }
+
+        @keyframes snowFall {
+            from {
+                transform: translateY(-14px);
+            }
+
+            to {
+                transform: translateY(320px);
+            }
+        }
+
+        /* Cuerdas del pergamino */
+        .rope {
+            position: absolute;
+            top: 64px;
+            width: 3px;
+            height: clamp(54px, 11vh, 92px);
+            background: repeating-linear-gradient(180deg, #9c7442 0 4px, #5c3f1d 4px 7px);
+            box-shadow: 1px 0 2px rgba(0, 0, 0, .5);
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        .rope-left {
+            left: calc(50% - 145px);
+        }
+
+        .rope-right {
+            left: calc(50% + 142px);
+        }
+
+        /* ===== PERGAMINO ===== */
+        .scroll-letter {
+            position: absolute;
+            top: clamp(112px, 19vh, 152px);
+            left: 50%;
+            transform: translateX(-50%) translateY(-8px);
+            width: min(76vw, 390px);
+            min-height: 170px;
+            padding: 24px 28px;
+            border-radius: 4px;
+            background:
+                var(--grain),
+                radial-gradient(circle at 14% 18%, rgba(120, 72, 28, .18), transparent 38%),
+                radial-gradient(circle at 86% 84%, rgba(110, 64, 22, .25), transparent 42%),
+                radial-gradient(ellipse at 50% 40%, rgba(255, 245, 220, .35), transparent 70%),
+                var(--paper);
+            color: var(--ink);
+            border: 1px solid #b58d58;
+            box-shadow:
+                0 22px 40px rgba(0, 0, 0, .7),
+                inset 0 0 30px rgba(133, 86, 38, .34),
+                inset 0 0 0 1px rgba(255, 240, 210, .25);
+            z-index: 6;
+            opacity: 0;
+            transition: opacity .95s ease, transform .95s ease, filter .6s ease;
+            /* Papel iluminado por la vela */
+            filter: brightness(.92);
+        }
+
+        .room.shown .scroll-letter {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .room.lit .scroll-letter {
+            filter: brightness(1.04) sepia(.08);
+        }
+
+        /* Rodillos superior e inferior del pergamino */
+        .scroll-roll {
+            position: absolute;
+            left: -12px;
+            right: -12px;
+            height: 16px;
+            border-radius: 8px;
+            background: linear-gradient(180deg, #f8e7c4 0%, #c9a46c 40%, #8a5f2e 72%, #4a2e14 100%);
+            box-shadow: 0 3px 6px rgba(0, 0, 0, .5), inset 0 1px 1px rgba(255, 245, 220, .6);
+        }
+
+        .scroll-roll.top {
+            top: -10px;
+        }
+
+        .scroll-roll.bottom {
+            bottom: -10px;
+        }
+
+        .scroll-letter h2 {
+            margin: 0 0 10px;
+            text-align: center;
+            font-style: italic;
+            font-size: clamp(1.45rem, 3.2vw, 2rem);
+            color: #5c240c;
+            text-shadow: 0 1px 0 rgba(255, 255, 255, .25);
+        }
+
+        .scroll-letter p {
+            margin: 0;
+            text-align: center;
+            font-size: clamp(.95rem, 2.1vw, 1.15rem);
+            line-height: 1.6;
+        }
+
+        .letter-kicker {
+            margin: 0 0 4px;
+            font-size: .72rem;
+            letter-spacing: .18em;
+            text-transform: uppercase;
+            color: #7a4a2a;
+        }
+
+        .letter-sub {
+            margin: 0 0 10px !important;
+            font-size: .9rem !important;
+            color: #6a4a2a;
+            font-style: italic;
+        }
+
+        .seal-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin: 4px auto 8px;
+            padding: 0;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            width: 100%;
+        }
+
+        .seal-btn-inner {
+            display: inline-block;
+            padding: 9px 20px;
+            border-radius: 999px;
+            background: linear-gradient(180deg, #c93a2a, #8f1717);
+            color: #fff7ea;
+            border: 2px solid #6f1010;
+            font: bold .9rem Georgia, "Times New Roman", serif;
+            letter-spacing: .04em;
+            box-shadow: 0 6px 14px rgba(0, 0, 0, .22);
+        }
+
+        .seal-btn:hover .seal-btn-inner { filter: brightness(1.05); }
+        .seal-btn[hidden] { display: none !important; }
+
+        .pass-box {
+            display: none;
+            margin: 8px 0 6px;
+            padding: 10px 10px 8px;
+            border-radius: 10px;
+            background: rgba(255, 250, 242, .72);
+            border: 1px solid #d8bf98;
+        }
+
+        .pass-box.show { display: block; }
+
+        .pass-label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: .8rem;
+            font-weight: 700;
+            color: #6a3a1a;
+            text-align: center;
+        }
+
+        .pass-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .pass-input {
+            flex: 1;
+            min-width: 0;
+            padding: 9px 10px;
+            border-radius: 8px;
+            border: 1.5px solid #caa77a;
+            background: #fffdf8;
+            color: #3d2210;
+            font: .95rem Georgia, "Times New Roman", serif;
+        }
+
+        .pass-ok {
+            padding: 9px 12px;
+            border-radius: 8px;
+            border: 1.5px solid #6f1010;
+            background: #8b1414;
+            color: #fff;
+            font: bold .85rem Georgia, "Times New Roman", serif;
+            cursor: pointer;
+        }
+
+        .pass-status {
+            min-height: 1.1em;
+            margin: 8px 0 0 !important;
+            font-size: .8rem !important;
+            line-height: 1.35 !important;
+            color: #8a2a1f;
+        }
+
+        .pass-status.ok { color: #2f6a3a; }
+
+        .letter-msg {
+            margin-top: 8px !important;
+            white-space: pre-wrap;
+        }
+
+        .letter-sign {
+            margin-top: 10px !important;
+            font-size: .82rem !important;
+            font-style: italic;
+            color: #7a4a2a;
+        }
+
+        .scroll-letter.theme-applied {
+            box-shadow:
+                0 22px 40px rgba(0, 0, 0, .7),
+                inset 0 0 0 2px var(--session-frame, #d4af37),
+                inset 0 0 30px rgba(133, 86, 38, .20);
+        }
+
+        .scroll-letter .letter-title-accent {
+            color: var(--session-accent, #5c240c);
+        }
+
+        /* ===== MESA DE MADERA ===== */
+        .table-surface {
+            position: absolute;
+            left: -4%;
+            right: -4%;
+            bottom: 0;
+            height: 24%;
+            background:
+                var(--grain),
+                repeating-linear-gradient(90deg, rgba(0, 0, 0, .2) 0 2px, transparent 2px 46px),
+                repeating-linear-gradient(90deg, rgba(255, 200, 150, .03) 0 10px, transparent 10px 22px),
+                linear-gradient(180deg, #6a4226 0%, #3d2313 45%, #1b0e07 100%);
+            border-top: 4px solid #8a5a33;
+            box-shadow: 0 -18px 40px rgba(0, 0, 0, .75), inset 0 4px 6px rgba(255, 220, 170, .18);
+            z-index: 7;
+        }
+
+        /* Tinte calido de la luz sobre la habitacion */
+        .warm-tint {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0;
+            mix-blend-mode: soft-light;
+            background: radial-gradient(circle at var(--fx) var(--fy), rgba(255, 175, 85, .9), rgba(217, 119, 6, .3) 35%, transparent 65%);
+            transition: opacity 1.2s ease;
+            z-index: 8;
+        }
+
+        .room.lit .warm-tint {
+            opacity: 1;
+        }
+
+        /* Halo de luz que sigue a la llama */
+        .light-glow {
+            position: fixed;
+            left: var(--fx);
+            top: var(--fy);
+            width: 560px;
+            height: 560px;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            pointer-events: none;
+            mix-blend-mode: screen;
+            background: radial-gradient(circle,
+                    rgba(255, 190, 100, .55) 0%,
+                    rgba(255, 120, 40, .2) 28%,
+                    rgba(255, 90, 20, .06) 52%,
+                    transparent 70%);
+            opacity: 0;
+            transition: opacity 1s ease;
+            z-index: 9;
+        }
+
+        .room.lit .light-glow {
+            opacity: 1;
+        }
+
+        /* ===== VELA ===== */
+        .candle-unit {
+            position: absolute;
+            left: 56%;
+            bottom: 12%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 10;
+            cursor: pointer;
+        }
+
+        /* Canvas de la llama, anclado a la punta de la mecha */
+        .flame-canvas {
+            position: absolute;
+            left: 50%;
+            bottom: 100%;
+            width: 120px;
+            height: 170px;
+            transform: translateX(-50%);
+            pointer-events: none;
+        }
+
+        .wick {
+            position: relative;
+            width: 3px;
+            height: 12px;
+            background: linear-gradient(180deg, #0c0907, #2e241d);
+            border-radius: 1px 1px 0 0;
+            transition: box-shadow .6s ease;
+        }
+
+        .room.lit .wick {
+            box-shadow: 0 0 6px 2px rgba(255, 140, 40, .75);
+        }
+
+        /* Cuerpo de cera: cilindro con sombreado y textura */
+        .wax {
+            position: relative;
+            width: 84px;
+            height: 168px;
+            border-radius: 3px 3px 10px 10px / 3px 3px 12px 12px;
+            background:
+                linear-gradient(90deg, #2a0404 0%, #7a1212 14%, #c22a24 31%, #f0655a 40%, #c83a30 50%, #8a1616 74%, #3a0606 100%);
+            box-shadow:
+                inset -10px 0 16px rgba(0, 0, 0, .45),
+                inset 6px 0 6px rgba(255, 220, 200, .14),
+                0 12px 24px rgba(0, 0, 0, .75);
+            overflow: hidden;
+        }
+
+        .wax::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: var(--grain);
+            opacity: .35;
+            pointer-events: none;
+        }
+
+        /* Borde superior: cera fundida que se vuelve translucida con la llama */
+        .wax-top {
+            position: absolute;
+            top: -6px;
+            left: -1px;
+            right: -1px;
+            height: 15px;
+            border-radius: 50%;
+            background: radial-gradient(ellipse at 50% 40%, #e0463c 0%, #8a1616 70%, #4a0a0a 100%);
+            box-shadow: inset 0 -2px 3px rgba(0, 0, 0, .35);
+            transition: background 1s ease, box-shadow 1s ease;
+            z-index: 2;
+        }
+
+        .room.lit .wax-top {
+            background: radial-gradient(ellipse at 50% 55%, #ffd7a0 0%, #ff9d4d 28%, #c2402c 66%, #5a0b0b 100%);
+            box-shadow: 0 0 12px rgba(255, 150, 70, .6), inset 0 -2px 3px rgba(255, 230, 190, .5);
+        }
+
+        /* Gotas de cera que escurren por el costado */
+        .drips {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Plato de laton con brillo */
+        .saucer {
+            position: relative;
+            width: 152px;
+            height: 22px;
+            margin-top: -4px;
+            border-radius: 50%;
+            background: radial-gradient(ellipse at 50% 35%, #fff1c0 0%, #d9b05a 30%, #8c6418 70%, #3d2806 100%);
+            box-shadow: 0 10px 22px rgba(0, 0, 0, .85), inset 0 2px 2px rgba(255, 255, 255, .4);
+        }
+
+        /* Sombra de la vela sobre la mesa */
+        .candle-shadow {
+            position: absolute;
+            left: 50%;
+            bottom: -16px;
+            transform: translateX(-50%);
+            width: 260px;
+            height: 44px;
+            background: radial-gradient(ellipse at center, rgba(0, 0, 0, .9), transparent 70%);
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* ===== OSCURIDAD Y CURSOR ===== */
+        .dark-mask {
+            position: fixed;
+            inset: 0;
+            z-index: 25;
+            pointer-events: none;
+            background: radial-gradient(circle var(--light-r) at var(--lx) var(--ly),
+                    rgba(0, 0, 0, 0) 0%,
+                    rgba(0, 0, 0, .55) 62%,
+                    rgba(0, 0, 0, .975) 100%);
+            transition: opacity 1.1s ease;
+        }
+
+        .room.shown .dark-mask {
+            opacity: 0;
+        }
+
+        .cursor-flame {
+            position: fixed;
+            left: var(--lx);
+            top: var(--ly);
+            transform: translate(-50%, -72%);
+            width: 24px;
+            height: 48px;
+            border-radius: 50% 50% 42% 42% / 68% 68% 32% 32%;
+            background: radial-gradient(circle at 50% 74%, #fffbe0 0%, #facc15 42%, #ea580c 85%);
+            box-shadow: 0 0 22px #fb923c, 0 0 54px rgba(251, 191, 36, .9);
+            z-index: 50;
+            pointer-events: none;
+            animation: cursorFlicker .2s infinite alternate;
+            transition: opacity .45s ease;
+        }
+
+        .room.shown .cursor-flame {
+            opacity: 0;
+        }
+
+        .room.ended .cursor-flame {
+            opacity: 0;
+        }
+
+        @keyframes cursorFlicker {
+            from {
+                transform: translate(-50%, -72%) scale(.94, .97);
+            }
+
+            to {
+                transform: translate(-50%, -72%) scale(1.05, 1.04);
+            }
+        }
+
+        .relight-btn {
+            position: fixed;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 85;
+            display: none;
+            padding: 9px 22px;
+            border-radius: 999px;
+            border: 2px solid #000000;
+            background: #8b1414;
+            color: #ffffff;
+            font: bold .9rem Georgia, serif;
+            cursor: pointer;
+        }
+
+        .room.ended .relight-btn {
+            display: inline-block;
+        }
+
+        @media (max-width:700px) {
+            .rope-left {
+                left: calc(50% - 95px);
+            }
+
+            .rope-right {
+                left: calc(50% + 92px);
+            }
+
+            .window-prop {
+                opacity: .9;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <a class="back-btn" href="../index.html">Volver al menú</a>
+    <button class="back-btn logout-btn" id="logoutBtn" type="button">Cerrar sesion</button>
+
+    <main class="room" id="room">
+        <div class="ceiling"></div>
+
+        <!-- Guirnalda con bombillas -->
+        <svg class="garland" viewBox="0 0 1200 95" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 18 Q 160 66 320 22 T 640 24 T 960 22 T 1200 18" fill="none" stroke="#184a2a" stroke-width="18"
+                stroke-linecap="round" />
+            <path d="M0 18 Q 160 66 320 22 T 640 24 T 960 22 T 1200 18" fill="none" stroke="#236b3c" stroke-width="8"
+                stroke-linecap="round" />
+            <circle class="bulb" cx="110" cy="40" r="6" fill="#facc15" />
+            <circle class="bulb" cx="240" cy="36" r="5" fill="#dc2626" />
+            <circle class="bulb" cx="410" cy="42" r="6" fill="#fde047" />
+            <circle class="bulb" cx="530" cy="36" r="5" fill="#dc2626" />
+            <circle class="bulb" cx="710" cy="42" r="6" fill="#facc15" />
+            <circle class="bulb" cx="840" cy="36" r="5" fill="#dc2626" />
+            <circle class="bulb" cx="1010" cy="40" r="6" fill="#fde047" />
+            <circle class="bulb" cx="1120" cy="32" r="5" fill="#dc2626" />
+        </svg>
+
+        <p class="top-caption">
+            La noche volvió a quedar en calma... Acerca tu llama a la mecha para revivir la magia navideña.
+        </p>
+
+        <!-- Arbol navideno en canvas -->
+        <canvas id="treePropCanvas" aria-hidden="true"></canvas>
+
+        <!-- Regalos -->
+        <svg class="gifts" viewBox="0 0 260 95" aria-hidden="true">
+            <rect x="18" y="34" width="66" height="54" rx="4" fill="#c9b18f" stroke="#5c4223" stroke-width="2" />
+            <rect x="46" y="34" width="10" height="54" fill="#b91c1c" />
+            <rect x="18" y="56" width="66" height="9" fill="#b91c1c" />
+            <rect x="96" y="46" width="52" height="42" rx="4" fill="#8b1414" stroke="#4a0707" stroke-width="2" />
+            <rect x="118" y="46" width="8" height="42" fill="#eab308" />
+            <rect x="96" y="63" width="52" height="8" fill="#eab308" />
+            <rect x="158" y="52" width="44" height="36" rx="4" fill="#d9c3a3" stroke="#5c4223" stroke-width="2" />
+            <rect x="176" y="52" width="8" height="36" fill="#a61c1c" />
+        </svg>
+
+        <!-- Ventana nevada -->
+        <div class="window-prop" id="windowProp" aria-hidden="true"></div>
+
+        <!-- Cuerdas y pergamino/carta (la carta pertenece a la vela) -->
+        <div class="rope rope-left"></div>
+        <div class="rope rope-right"></div>
+        <article class="scroll-letter" id="scrollLetter" aria-live="polite">
+            <div class="scroll-roll top"></div>
+            <p class="letter-kicker" id="letterKicker">Una carta para ti</p>
+            <h2 id="letterTitle">Feliz Navidad</h2>
+            <p class="letter-sub" id="letterSub">Toca la carta para abrirla</p>
+
+            <button class="seal-btn" id="sealBtn" type="button" aria-label="Abrir carta">
+                <span class="seal-btn-inner">Abrir carta</span>
+            </button>
+
+            <div class="pass-box" id="passBox">
+                <label class="pass-label" for="passInput">Contraseña</label>
+                <div class="pass-row">
+                    <input class="pass-input" id="passInput" type="password" autocomplete="off" spellcheck="false"
+                        placeholder="Escribe tu contraseña" />
+                    <button class="pass-ok" id="passOk" type="button">Abrir</button>
+                </div>
+                <p class="pass-status" id="passStatus"></p>
+            </div>
+
+            <p class="letter-msg" id="typedScroll"></p>
+            <p class="letter-sign" id="letterSign"></p>
+            <div class="scroll-roll bottom"></div>
+        </article>
+
+        <div class="table-surface"></div>
+        <div class="warm-tint"></div>
+
+        <!-- Vela -->
+        <div class="candle-unit" id="candleUnit" title="Acerca tu llama aquí">
+            <canvas class="flame-canvas" id="flameCanvas" aria-hidden="true"></canvas>
+            <div class="wick" id="wick"></div>
+            <div class="wax" id="waxBody">
+                <div class="wax-top"></div>
+                <!-- Gotas de cera con degradado cilindrico -->
+                <svg class="drips" viewBox="0 0 84 168" preserveAspectRatio="none" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="dripG" x1="0" x2="1" y1="0" y2="0">
+                            <stop offset="0%" stop-color="#5a0c0c" />
+                            <stop offset="45%" stop-color="#f08070" />
+                            <stop offset="100%" stop-color="#6a1010" />
+                        </linearGradient>
+                    </defs>
+                    <path d="M8 4 H18 V58 Q18 66 13 66 Q8 66 8 58 Z" fill="url(#dripG)" />
+                    <path d="M34 4 H42 V34 Q42 40 38 40 Q34 40 34 34 Z" fill="url(#dripG)" />
+                    <path d="M61 4 H72 V92 Q72 102 66.5 102 Q61 102 61 92 Z" fill="url(#dripG)" />
+                </svg>
+            </div>
+            <div class="saucer"></div>
+            <div class="candle-shadow"></div>
+        </div>
+
+        <!-- Oscuridad y llama del cursor -->
+        <div class="dark-mask"></div>
+        <div class="cursor-flame"></div>
+        <div class="light-glow" id="lightGlow"></div>
+
+        <button class="relight-btn" id="relightBtn" type="button">Volver a encender</button>
+    </main>
+
+    <script>
+        /* ===== ARBOL NAVIDENO EN CANVAS ===== */
+        (function () {
+            const c = document.getElementById('treePropCanvas');
+            const ctx = c.getContext('2d');
+            const DPR = Math.min(window.devicePixelRatio || 1, 2);
+            let t = 0;
+
+            const ornaments = [
+                [0.5, 0.22, '#d4af37', 6], [0.42, 0.34, '#b91c1c', 7], [0.58, 0.36, '#eab308', 7],
+                [0.35, 0.48, '#eab308', 8], [0.50, 0.46, '#b91c1c', 8], [0.65, 0.49, '#d4af37', 8],
+                [0.29, 0.62, '#b91c1c', 9], [0.45, 0.60, '#fde047', 8], [0.61, 0.63, '#b91c1c', 9],
+                [0.72, 0.62, '#d4af37', 8], [0.24, 0.75, '#d4af37', 9], [0.40, 0.74, '#b91c1c', 9],
+                [0.57, 0.76, '#fde047', 9], [0.75, 0.76, '#b91c1c', 9]
+            ];
+
+            const bulbs = Array.from({length: 34}, (_, i) => {
+                const p = i / 33;
+                return {
+                    y: 0.16 + p * 0.64,
+                    x: 0.5 + Math.sin(p * Math.PI * 9) * (0.06 + p * 0.28),
+                    ph: Math.random() * 6.28
+                };
+            });
+
+            function resize() {
+                c.width = Math.round(c.clientWidth * DPR);
+                c.height = Math.round(c.clientHeight * DPR);
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            function draw() {
+                t += 0.04;
+                const w = c.clientWidth, h = c.clientHeight;
+                ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+                ctx.clearRect(0, 0, w, h);
+
+                // Tronco
+                ctx.fillStyle = '#3b2111';
+                ctx.fillRect(w * 0.45, h * 0.80, w * 0.10, h * 0.12);
+
+                // Capas de ramas con sombreado
+                for (let i = 0; i < 7; i++) {
+                    const topY = h * (0.11 + i * 0.085);
+                    const botY = topY + h * (0.20 + i * 0.015);
+                    const hw = w * (0.09 + i * 0.064);
+                    const grad = ctx.createLinearGradient(w * 0.5 - hw, topY, w * 0.5 + hw, botY);
+                    grad.addColorStop(0, '#246f3d');
+                    grad.addColorStop(0.5, '#164d29');
+                    grad.addColorStop(1, '#0b2915');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.moveTo(w * 0.5, topY);
+                    ctx.lineTo(w * 0.5 + hw, botY);
+                    for (let s = 1; s <= 7; s++) {
+                        ctx.lineTo((w * 0.5 + hw) - (2 * hw / 7) * s, botY + (s % 2 ? -8 : 6));
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                // Guirnalda dorada
+                ctx.strokeStyle = 'rgba(247,223,138,.55)';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                for (let i = 0; i <= 80; i++) {
+                    const p = i / 80;
+                    const x = w * (0.5 + Math.sin(p * Math.PI * 8) * (0.05 + p * 0.29));
+                    const y = h * (0.18 + p * 0.62);
+                    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+
+                // Esferas metalicas
+                for (const [ox, oy, color, r] of ornaments) {
+                    const x = w * ox, y = h * oy;
+                    const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 1, x, y, r);
+                    g.addColorStop(0, '#fff7d6');
+                    g.addColorStop(0.35, color);
+                    g.addColorStop(1, '#1d0505');
+                    ctx.fillStyle = g;
+                    ctx.beginPath();
+                    ctx.arc(x, y, r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Luces calidas con parpadeo
+                for (const b of bulbs) {
+                    const x = w * b.x, y = h * b.y;
+                    const pulse = 0.55 + 0.45 * Math.sin(t * 2.5 + b.ph);
+                    const glow = ctx.createRadialGradient(x, y, 1, x, y, 13);
+                    glow.addColorStop(0, `rgba(255,244,190,${pulse.toFixed(2)})`);
+                    glow.addColorStop(1, 'rgba(255,200,90,0)');
+                    ctx.fillStyle = glow;
+                    ctx.beginPath();
+                    ctx.arc(x, y, 13, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fff9d6';
+                    ctx.beginPath();
+                    ctx.arc(x, y, 2.3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Estrella en la punta
+                const sx = w * 0.5, sy = h * 0.085;
+                const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, 34);
+                sg.addColorStop(0, 'rgba(255,248,196,.95)');
+                sg.addColorStop(0.4, 'rgba(250,204,21,.45)');
+                sg.addColorStop(1, 'rgba(250,204,21,0)');
+                ctx.fillStyle = sg;
+                ctx.beginPath();
+                ctx.arc(sx, sy, 34, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                for (let i = 0; i < 10; i++) {
+                    const rad = i % 2 ? 9 : 22, ang = -Math.PI / 2 + i * Math.PI / 5;
+                    const px = sx + Math.cos(ang) * rad, py = sy + Math.sin(ang) * rad;
+                    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+                ctx.fill();
+
+                requestAnimationFrame(draw);
+            }
+            draw();
+        })();
+
+        /* ===== COPOS DE NIEVE EN LA VENTANA ===== */
+        (function () {
+            const win = document.getElementById('windowProp');
+            for (let i = 0; i < 20; i++) {
+                const dot = document.createElement('span');
+                dot.className = 'snow-dot';
+                const size = 2 + Math.random() * 4;
+                dot.style.width = size + 'px';
+                dot.style.height = size + 'px';
+                dot.style.left = (Math.random() * 94) + '%';
+                dot.style.animationDuration = (4 + Math.random() * 5) + 's';
+                dot.style.animationDelay = (-Math.random() * 6) + 's';
+                win.appendChild(dot);
+            }
+        })();
+    </script>
+
+    <script src="../data/sesionesDb.js"></script>
+    <script>
+        /* ===== LLAMA, LUZ, ESCRITURA Y CONSUMO DE LA VELA ===== */
+        (function () {
+            const room = document.getElementById('room');
+            const candleUnit = document.getElementById('candleUnit');
+            const wick = document.getElementById('wick');
+            const waxBody = document.getElementById('waxBody');
+            const typedScroll = document.getElementById('typedScroll');
+            const relightBtn = document.getElementById('relightBtn');
+            const lightGlow = document.getElementById('lightGlow');
+            const fc = document.getElementById('flameCanvas');
+            const fctx = fc.getContext('2d');
+            const DPR = Math.min(window.devicePixelRatio || 1, 2);
+            fc.width = 120 * DPR;
+            fc.height = 170 * DPR;
+
+            const sealBtn = document.getElementById('sealBtn');
+            const passBox = document.getElementById('passBox');
+            const passInput = document.getElementById('passInput');
+            const passOk = document.getElementById('passOk');
+            const passStatus = document.getElementById('passStatus');
+            const letterTitle = document.getElementById('letterTitle');
+            const letterSub = document.getElementById('letterSub');
+            const letterKicker = document.getElementById('letterKicker');
+            const letterSign = document.getElementById('letterSign');
+            const scrollLetter = document.getElementById('scrollLetter');
+
+            const MAX_WAX = 168, MIN_WAX = 34, BURN_MS = 19000;
+
+            let state = 'idle';            // idle | lit | ended
+            let burnStart = 0;
+            let smokes = [];
+            let t = 0;
+            let currentSession = null;
+            let openedThisSession = false;
+
+            function setStatus(msg, ok) {
+                passStatus.textContent = msg || '';
+                passStatus.className = 'pass-status' + (ok ? ' ok' : '');
+            }
+
+            function resetLetterUI() {
+                currentSession = null;
+                openedThisSession = false;
+                letterKicker.textContent = 'Una carta para ti';
+                letterTitle.textContent = 'Feliz Navidad';
+                letterTitle.classList.remove('letter-title-accent');
+                letterSub.textContent = 'Toca la carta para abrirla';
+                letterSub.style.display = '';
+                sealBtn.hidden = false;
+                passBox.classList.remove('show');
+                passInput.value = '';
+                setStatus('', false);
+                typedScroll.textContent = '';
+                letterSign.textContent = '';
+                scrollLetter.classList.remove('theme-applied');
+                scrollLetter.style.setProperty('--session-accent', '#5c240c');
+                scrollLetter.style.setProperty('--session-frame', '#d4af37');
+            }
+
+            function applySessionTheme(session) {
+                const th = (session && session.theme) || {};
+                scrollLetter.classList.add('theme-applied');
+                scrollLetter.style.setProperty('--session-accent', th.accent || '#5c240c');
+                scrollLetter.style.setProperty('--session-frame', th.frame || '#d4af37');
+                letterTitle.classList.add('letter-title-accent');
+                letterKicker.textContent = (th.deco || '✦') + ' Carta navideña ' + (th.deco || '✦');
+            }
+
+            function showOpenedMessage(session) {
+                currentSession = session;
+                openedThisSession = true;
+                applySessionTheme(session);
+                letterTitle.textContent = 'Feliz Navidad, ' + session.name;
+                letterSub.style.display = 'none';
+                sealBtn.hidden = true;
+                passBox.classList.remove('show');
+                typedScroll.textContent = session.msg || '';
+                letterSign.textContent = '— Para ' + session.name;
+                setStatus('', false);
+                try { window.NavidadSession.setActive(session.name); } catch (e) {}
+            }
+
+            function showConsumedNotice(name) {
+                sealBtn.hidden = true;
+                passBox.classList.remove('show');
+                letterSub.style.display = '';
+                letterSub.textContent = 'Esta carta ya fue abierta y no puede volver a abrirse.';
+                setStatus('La carta de ' + name + ' ya fue consumida.', false);
+            }
+
+            function openForSession(session) {
+                if (!session) return;
+                if (window.NavidadSession.isOpened(session.name)) {
+                    showConsumedNotice(session.name);
+                    return;
+                }
+                // Consumir (un solo uso) y mostrar mensaje personalizado.
+                window.NavidadSession.markOpened(session.name);
+                window.NavidadSession.setActive(session.name);
+                showOpenedMessage(session);
+            }
+
+            function openPassPrompt() {
+                if (state !== 'lit' || openedThisSession) return;
+                // Si ya hay sesión activa (autenticada al entrar), abrir directo.
+                const active = window.NavidadSession.getActiveSession();
+                if (active) {
+                    openForSession(active);
+                    return;
+                }
+                passBox.classList.add('show');
+                letterSub.textContent = 'Ingresa la contraseña para abrirla.';
+                setStatus('', false);
+                passInput.focus();
+            }
+
+            function tryOpenLetter() {
+                const raw = passInput.value || '';
+                if (!raw.trim()) {
+                    setStatus('Escribe la contraseña para continuar.', false);
+                    passInput.focus();
+                    return;
+                }
+                const session = window.NavidadSession.findByPass(raw);
+                if (!session) {
+                    setStatus('Contraseña no valida. Intenta de nuevo.', false);
+                    return;
+                }
+                // Si ya estaba consumida, mostrar estado correspondiente.
+                if (window.NavidadSession.isOpened(session.name)) {
+                    window.NavidadSession.setActive(session.name);
+                    showConsumedNotice(session.name);
+                    return;
+                }
+                openForSession(session);
+            }
+
+            sealBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                openPassPrompt();
+            });
+            passOk.addEventListener('click', function (e) {
+                e.stopPropagation();
+                tryOpenLetter();
+            });
+            passInput.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); tryOpenLetter(); }
+            });
+            // Evitar que clics dentro del panel apaguen/enciendan por accidente
+            scrollLetter.addEventListener('click', function (e) { e.stopPropagation(); });
+
+            // Actualiza la posicion del cursor y enciende si se acerca a la mecha
+            function setLightPoint(x, y) {
+                document.documentElement.style.setProperty('--lx', x + 'px');
+                document.documentElement.style.setProperty('--ly', y + 'px');
+                if (state !== 'idle') return;
+                const r = wick.getBoundingClientRect();
+                if (Math.hypot(x - (r.left + r.width / 2), y - r.top) < 90) ignite();
+            }
+
+            function ignite() {
+                if (state !== 'idle') return;
+                state = 'lit';
+                room.classList.add('lit', 'shown');
+                room.classList.remove('ended');
+                resetLetterUI();
+                // Si ya hay una sesión activa consumida, mostrarla directamente (sin reabrir).
+                const active = window.NavidadSession.getActiveSession();
+                if (active && window.NavidadSession.isOpened(active.name)) {
+                    showOpenedMessage(active);
+                }
+                burnStart = performance.now();
+            }
+
+            // Apaga la llama y vuelve TODO a oscuro (sin halo, llama ni carta visible).
+            function extinguish() {
+                state = 'ended';
+                room.classList.remove('lit', 'shown');
+                room.classList.add('ended');
+                // Humo que se disipa
+                smokes = [];
+                for (let i = 0; i < 14; i++) {
+                    smokes.push({x: 60 + (Math.random() - .5) * 6, y: 160, vx: 0, vy: -.35 - Math.random() * .3, r: 2 + Math.random() * 2, a: .5});
+                }
+                // Reset visual de la carta (ya no visible por .room.shown)
+                passBox.classList.remove('show');
+            }
+
+            function reset() {
+                waxBody.style.height = MAX_WAX + 'px';
+                room.classList.remove('lit', 'shown', 'ended');
+                state = 'idle';
+                smokes = [];
+                resetLetterUI();
+            }
+
+            // Dibuja la llama: halo, cuerpo naranja, capa amarilla, nucleo blanco y base azulada
+            function drawFlame(f) {
+                const cx = 60, base = 164;
+                const H = 60 + f * 6, sway = Math.sin(t * 1.9) * 1.1 + f * .8, W = 13 + f * .9;
+                const shape = function (hs, w, k) {
+                    const tipX = cx + sway * k, tipY = base - hs;
+                    fctx.beginPath();
+                    fctx.moveTo(cx - w, base);
+                    fctx.bezierCurveTo(cx - w * 1.15, base - hs * .32, cx - w * .3 + sway * .4 * k, base - hs * .7, tipX, tipY);
+                    fctx.bezierCurveTo(cx + w * .3 + sway * .4 * k, base - hs * .7, cx + w * 1.15, base - hs * .32, cx + w, base);
+                    fctx.closePath();
+                    fctx.fill();
+                };
+                // Halo suave en el aire
+                const halo = fctx.createRadialGradient(cx, base - 22, 2, cx, base - 22, 46);
+                halo.addColorStop(0, 'rgba(255,170,80,.35)');
+                halo.addColorStop(1, 'rgba(255,120,40,0)');
+                fctx.fillStyle = halo;
+                fctx.fillRect(0, 0, 120, 170);
+
+                fctx.globalCompositeOperation = 'lighter';
+                fctx.shadowColor = 'rgba(255,120,30,.9)';
+                fctx.shadowBlur = 14;
+                fctx.fillStyle = 'rgba(255,80,15,.55)'; shape(H, W, 1);
+                fctx.shadowBlur = 8;
+                fctx.fillStyle = 'rgba(255,160,40,.7)'; shape(H * .82, W * .7, .9);
+                fctx.shadowBlur = 4;
+                fctx.fillStyle = 'rgba(255,236,160,.85)'; shape(H * .5, W * .38, .7);
+                fctx.shadowBlur = 0;
+                fctx.fillStyle = 'rgba(255,255,250,.9)'; shape(H * .2, W * .14, .5);
+                fctx.globalCompositeOperation = 'source-over';
+
+                // Base azulada de la llama
+                fctx.fillStyle = 'rgba(110,160,255,.55)';
+                fctx.beginPath();
+                fctx.ellipse(cx, base - 1, W * .5, 2.6, 0, 0, Math.PI * 2);
+                fctx.fill();
+            }
+
+            // Dibuja el humo al apagarse
+            function drawSmoke() {
+                for (let i = smokes.length - 1; i >= 0; i--) {
+                    const p = smokes[i];
+                    p.y += p.vy;
+                    p.x += Math.sin(p.y * .08) * .4;
+                    p.r += .12;
+                    p.a *= .985;
+                    if (p.a < .01) {smokes.splice(i, 1); continue;}
+                    fctx.fillStyle = `rgba(190,180,170,${p.a.toFixed(3)})`;
+                    fctx.beginPath();
+                    fctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    fctx.fill();
+                }
+            }
+
+            function frame(now) {
+                t += 0.016;
+                fctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+                fctx.clearRect(0, 0, 120, 170);
+
+                if (state === 'lit') {
+                    const f = Math.sin(t * 9) * .4 + Math.sin(t * 15.7 + 2) * .3 + Math.sin(t * 23.1) * .2 + (Math.random() - .5) * .35;
+                    drawFlame(f);
+
+                    // La llama y el halo siguen la posicion real de la mecha
+                    const r = fc.getBoundingClientRect();
+                    const x = r.left + r.width / 2, y = r.top + r.height * .72;
+                    document.documentElement.style.setProperty('--fx', x + 'px');
+                    document.documentElement.style.setProperty('--fy', y + 'px');
+                    lightGlow.style.transform = `translate(-50%, -50%) scale(${(1 + f * .025).toFixed(3)})`;
+
+                    // Consumo progresivo de la cera
+                    const p = Math.min(1, (now - burnStart) / BURN_MS);
+                    waxBody.style.height = (MAX_WAX - (MAX_WAX - MIN_WAX) * p).toFixed(1) + 'px';
+                    if (p >= 1) extinguish();
+                } else {
+                    drawSmoke();
+                }
+                requestAnimationFrame(frame);
+            }
+
+            room.addEventListener('pointermove', function (e) {setLightPoint(e.clientX, e.clientY);});
+            room.addEventListener('pointerdown', function (e) {setLightPoint(e.clientX, e.clientY);});
+            candleUnit.addEventListener('click', ignite);
+            relightBtn.addEventListener('click', reset);
+
+            // Cerrar sesión: limpia solo la sesión activa (no borra cartas consumidas).
+            const logoutBtn = document.getElementById('logoutBtn');
+            if (logoutBtn) {
+                logoutBtn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    try { window.NavidadSession.clearActive(); } catch (err) {}
+                    // Regresar a pedir contraseña en la carta (sin borrar marcas de consumida).
+                    if (state === 'lit') {
+                        resetLetterUI();
+                        letterSub.textContent = 'Sesion cerrada. Toca la carta para abrirla con una contraseña.';
+                    }
+                    logoutBtn.textContent = 'Sesion cerrada';
+                    setTimeout(function () { logoutBtn.textContent = 'Cerrar sesion'; }, 1400);
+                });
+            }
+
+            // Estado inicial
+            reset();
+            requestAnimationFrame(frame);
+        })();    </script>
+</body>
+
+</html>

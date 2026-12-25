@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Bola de Cristal - FELIZ NAVIDAD</title>
+    <style>
+        /* ===== VARIABLES Y TEXTURA DE MADERA ===== */
+        :root {
+            --btn-red: #8b1414;
+            --btn-border: #000000;
+            --wood-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='90'%3E%3Crect width='220' height='90' fill='%235c3319'/%3E%3Cpath d='M0 16 Q55 10 110 16 T220 16' fill='none' stroke='%2343230f' stroke-width='2.2' opacity='.55'/%3E%3Cpath d='M0 36 Q65 44 130 36 T220 36' fill='none' stroke='%23734222' stroke-width='1.8' opacity='.35'/%3E%3Cpath d='M0 58 Q50 52 105 58 T220 58' fill='none' stroke='%233b1e0c' stroke-width='2.6' opacity='.5'/%3E%3Cpath d='M0 76 Q75 82 150 76 T220 76' fill='none' stroke='%237a4726' stroke-width='1.5' opacity='.3'/%3E%3C/svg%3E");
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        html,
+        body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: Georgia, "Times New Roman", serif;
+            color: #fef6e4;
+            background: #0d1e36;
+        }
+
+        .back-btn {
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            z-index: 90;
+            padding: 8px 16px;
+            border-radius: 999px;
+            background: var(--btn-red);
+            color: #ffffff;
+            border: 2px solid var(--btn-border);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, .45);
+            font: bold .88rem Georgia, serif;
+            text-decoration: none;
+            transition: transform .2s ease;
+        }
+
+        .back-btn:hover {
+            transform: scale(1.05);
+        }
+
+        /* ===== ESCENA ===== */
+        .scene {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 60px 16px 24px;
+            z-index: 2;
+        }
+
+        .title {
+            margin: 0 0 6px;
+            font-size: clamp(1.6rem, 5vw, 2.5rem);
+            letter-spacing: .14em;
+            text-align: center;
+            color: #fff6dc;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, .55);
+        }
+
+        .hint {
+            margin: 0 0 14px;
+            font-style: italic;
+            font-size: clamp(.85rem, 2.2vw, 1rem);
+            color: #cfe0f2;
+            text-align: center;
+        }
+
+        /* Contenedor con perspectiva para la inclinacion del globo */
+        .stage {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            perspective: 900px;
+            z-index: 1;
+        }
+
+        .tilt {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transform-style: preserve-3d;
+            will-change: transform;
+        }
+
+        /* Esfera de vidrio */
+        .sphere {
+            position: relative;
+            width: min(76vw, 340px);
+            height: min(76vw, 340px);
+            border-radius: 50%;
+            overflow: hidden;
+            cursor: grab;
+            background: radial-gradient(circle at 42% 38%, #3a6696, #0b1d38 82%);
+            box-shadow:
+                inset 0 0 0 4px rgba(190, 220, 255, .12),
+                inset 0 0 46px rgba(200, 230, 255, .28),
+                inset -24px -30px 60px rgba(4, 14, 34, .78),
+                0 20px 34px rgba(0, 0, 0, .65);
+        }
+
+        .sphere:active {
+            cursor: grabbing;
+        }
+
+        .sphere canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Vidrio: reflejos especulares curvos */
+        .glass {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 3;
+            background:
+                radial-gradient(ellipse 24% 11% at 31% 15%, rgba(255, 255, 255, .92) 0%, rgba(255, 255, 255, .25) 60%, transparent 100%),
+                radial-gradient(ellipse 5% 16% at 82% 42%, rgba(255, 255, 255, .42) 0%, transparent 100%),
+                radial-gradient(ellipse 12% 4% at 68% 86%, rgba(255, 255, 255, .3) 0%, transparent 100%),
+                radial-gradient(circle at 50% 50%, transparent 60%, rgba(170, 215, 255, .16) 80%, rgba(10, 30, 70, .55) 95%, rgba(3, 10, 25, .92) 100%);
+        }
+
+        /* Base de madera simple con textura de vetas, sin sombreado recargado ni dorado */
+        .base {
+            position: relative;
+            margin-top: -28px;
+            width: min(68vw, 290px);
+            height: 76px;
+            z-index: 4;
+            border-radius: 14px;
+            background: var(--wood-tex) repeat;
+            background-size: 220px 90px;
+            border: 2px solid #2b1508;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Placa simple */
+        .plaque {
+            position: relative;
+            z-index: 2;
+            padding: 6px 24px;
+            border-radius: 6px;
+            background: #f4e6cf;
+            border: 1.5px solid #2b1508;
+            color: #3a2404;
+            font-weight: 700;
+            letter-spacing: .16em;
+            font-size: .84rem;
+        }
+
+        .shake-btn {
+            position: relative;
+            z-index: 2;
+            margin-top: 24px;
+            padding: 11px 28px;
+            border-radius: 999px;
+            border: 2px solid var(--btn-border);
+            background: var(--btn-red);
+            color: #ffffff;
+            font: bold .95rem Georgia, serif;
+            letter-spacing: .06em;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, .45);
+            cursor: pointer;
+            transition: transform .2s ease;
+        }
+
+        .shake-btn:hover {
+            transform: scale(1.04);
+        }
+
+        .shake-btn:active {
+            transform: scale(.95);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+
+            .shake-btn,
+            .back-btn {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <a class="back-btn" href="../index.html">Volver al menú</a>
+
+    <section class="scene">
+        <h1 class="title" id="globeTitle">FELIZ NAVIDAD</h1>
+        <p class="hint">Inclina la bola para mover la nieve, o tócala para agitarla</p>
+
+        <div class="stage">
+            <div class="tilt" id="tilt">
+                <div class="sphere" id="sphere">
+                    <canvas id="sceneCanvas"></canvas>
+                    <div class="glass"></div>
+                </div>
+
+                <div class="base">
+                    <div class="plaque">PARA TI</div>
+                </div>
+            </div>
+        </div>
+
+        <button class="shake-btn" id="shakeBtn" type="button">Agitar Bola de Nieve</button>
+    </section>
+
+    <script src="../data/sesionesDb.js"></script>
+    <script>
+        (function () {
+            const sesion = window.NavidadSession ? window.NavidadSession.getActiveSession() : null;
+            if (sesion && sesion.name) {
+                document.title = 'Bola de Cristal - Feliz Navidad · ' + sesion.name;
+                const t = document.getElementById('globeTitle');
+                if (t) t.textContent = 'FELIZ NAVIDAD · ' + sesion.name.toUpperCase();
+            }
+        })();
+    </script>
+    <script>
+        /* ===== UTILIDADES Y ELEMENTOS ===== */
+        const $ = id => document.getElementById(id);
+        const DPR = Math.min(window.devicePixelRatio || 1, 2);
+        const sphere = $('sphere'), tiltEl = $('tilt'), cv = $('sceneCanvas'), ctx = cv.getContext('2d');
+        const st = document.createElement('canvas'), sctx = st.getContext('2d');
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        const FLAKE_COUNT = 420;
+
+        let S = 320;
+        let flakes = [];
+        let swirl = 0;
+        let gx = 0;
+        let tx = 0, ty = 0;
+        let tgtX = 0, tgtY = 0;
+        let drag = null;
+
+        /* ===== NIEVE: COPOS CON PROFUNDIDAD ===== */
+        function spawnFlake(init) {
+            const z = Math.random(), R = S * .44, a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * R;
+            return {
+                x: init ? S / 2 + Math.cos(a) * d : S / 2 + (Math.random() - .5) * S * .65,
+                y: init ? S * .08 + Math.random() * S * .68 : S * .10,
+                vx: 0, vy: 0, z,
+                rest: false, restT: 0,
+                ph: Math.random() * 6.283
+            };
+        }
+
+        function floorAt(x) {
+            return S * .8 + Math.sin(x * .04) * S * .006;
+        }
+
+        function stepFlakes() {
+            const cx = S / 2, cy = S / 2, R = S * .46, k = S / 330;
+            if (swirl > 0) swirl = Math.max(0, swirl * .982 - .0005);
+            if (!reduceMotion) {
+                for (const f of flakes) {
+                    if (!f.rest) {
+                        const sp = .45 + .55 * f.z;
+                        f.vx += gx * sp * 1.1;
+                        f.vy += .016 * sp;
+                        f.vx *= .985;
+                        f.vy *= .985;
+                        if (swirl > .02) {
+                            const dx = f.x - cx, dy = f.y - cy, q = swirl * (.5 + f.z);
+                            f.vx += -dy * .0012 * q;
+                            f.vy += (dx * .0012 - .035) * q;
+                        }
+                        f.x += f.vx + Math.sin(f.y * .03 + f.ph) * .12 * (.5 + f.z) * k;
+                        f.y += f.vy;
+                    }
+                    const dx = f.x - cx, dy = f.y - cy, d = Math.hypot(dx, dy);
+                    if (d > R) {f.x = cx + dx / d * R; f.y = cy + dy / d * R; f.vx *= -.3; f.vy *= -.3;}
+                    const floor = floorAt(f.x);
+                    if (f.y > floor) {
+                        f.y = floor;
+                        if (swirl > .2 && Math.random() < .4) {
+                            f.vy = -(1.2 + Math.random() * 1.5) * swirl;
+                            f.vx *= .7;
+                        } else if (!f.rest) {
+                            f.rest = true; f.vx = f.vy = 0;
+                            f.restT = 220 + Math.random() * 420;
+                        }
+                    }
+                    if (f.rest && Math.abs(gx) > .01 && Math.random() < .02) f.rest = false;
+                    if (f.rest && swirl < .05 && --f.restT <= 0) Object.assign(f, spawnFlake(false));
+                }
+            }
+        }
+
+        /* ===== ESCENA ESTATICA (INTERIOR DE LA BOLA) ===== */
+        function tri(c, x, t, b, hw) {
+            c.beginPath(); c.moveTo(x, t); c.lineTo(x - hw, b); c.lineTo(x + hw, b); c.closePath(); c.fill();
+        }
+
+        function pine(c, x, y, s) {
+            for (let i = 0; i < 4; i++) {
+                const top = y - (44 + i * 13) * s, base = y - i * 11 * s, hw = (22 - i * 4.5) * s;
+                const g = c.createLinearGradient(x - hw, 0, x + hw, 0);
+                g.addColorStop(0, '#1f7a45'); g.addColorStop(.5, '#0f4a2c'); g.addColorStop(1, '#082c1a');
+                c.fillStyle = g; tri(c, x, top, base, hw);
+                c.fillStyle = '#f4f8fc'; tri(c, x, top, top + (base - top) * .3, hw * .3);
+                c.fillStyle = 'rgba(230,240,250,.85)';
+                for (let k = -2; k <= 2; k++) {
+                    c.beginPath(); c.arc(x + k * hw * .28, base - 1.5 * s, 1.6 * s, 0, Math.PI * 2); c.fill();
+                }
+            }
+            c.fillStyle = '#3a1d0c';
+            c.fillRect(x - 2 * s, y, 4 * s, 7 * s);
+        }
+
+        function buildStatic() {
+            const w = S, h = S, c = sctx;
+            c.clearRect(0, 0, w, h);
+
+            let g = c.createRadialGradient(w * .5, h * .15, 8, w * .5, h * .5, w * .75);
+            g.addColorStop(0, '#2e5b8c'); g.addColorStop(.6, '#143456'); g.addColorStop(1, '#0a1a33');
+            c.fillStyle = g; c.fillRect(0, 0, w, h);
+            for (let i = 0; i < 40; i++) {
+                c.fillStyle = `rgba(255,255,255,${(Math.random() * .5 + .2).toFixed(2)})`;
+                c.beginPath(); c.arc(Math.random() * w, Math.random() * h * .5, Math.random() * .9 + .2, 0, Math.PI * 2); c.fill();
+            }
+
+            g = c.createLinearGradient(0, h * .5, 0, h * .75);
+            g.addColorStop(0, 'rgba(180,205,235,.45)'); g.addColorStop(1, 'rgba(120,150,190,.6)');
+            c.fillStyle = g;
+            c.beginPath(); c.moveTo(0, h * .62);
+            c.bezierCurveTo(w * .2, h * .5, w * .35, h * .6, w * .5, h * .56);
+            c.bezierCurveTo(w * .7, h * .5, w * .85, h * .6, w, h * .55);
+            c.lineTo(w, h); c.lineTo(0, h); c.fill();
+            pine(c, w * .06, h * .7, .5);
+            pine(c, w * .94, h * .7, .55);
+
+            g = c.createLinearGradient(0, h * .66, 0, h);
+            g.addColorStop(0, '#ffffff'); g.addColorStop(.4, '#eaf2fb'); g.addColorStop(1, '#8fa9c6');
+            c.fillStyle = g;
+            c.beginPath(); c.moveTo(0, h * .76);
+            c.bezierCurveTo(w * .2, h * .66, w * .4, h * .7, w * .52, h * .76);
+            c.bezierCurveTo(w * .7, h * .82, w * .85, h * .7, w, h * .74);
+            c.lineTo(w, h); c.lineTo(0, h); c.fill();
+            for (let i = 0; i < 30; i++) {
+                c.fillStyle = 'rgba(255,255,255,.8)';
+                c.beginPath(); c.arc(Math.random() * w, h * (.8 + Math.random() * .18), Math.random() * 1.2 + .3, 0, Math.PI * 2); c.fill();
+            }
+            pine(c, w * .17, h * .8, .95);
+            pine(c, w * .85, h * .8, 1.05);
+
+            const hx = w * .42, hb = h * .8, hw = w * .22, hh = w * .14, ra = hb - hh - w * .1, rb = hb - hh;
+            c.save(); c.filter = 'blur(3px)'; c.fillStyle = 'rgba(0,8,25,.5)';
+            c.beginPath(); c.ellipse(hx + 8, hb + 1, hw * .65, 5, 0, 0, Math.PI * 2); c.fill(); c.restore();
+            g = c.createLinearGradient(hx - hw / 2, 0, hx + hw / 2, 0);
+            g.addColorStop(0, '#4a1210'); g.addColorStop(.5, '#a8322a'); g.addColorStop(1, '#4a1210');
+            c.fillStyle = g; c.fillRect(hx - hw / 2, rb, hw, hh);
+            c.strokeStyle = 'rgba(40,8,4,.4)'; c.lineWidth = 1;
+            for (let y = rb + 5; y < hb; y += 5) {c.beginPath(); c.moveTo(hx - hw / 2, y); c.lineTo(hx + hw / 2, y); c.stroke();}
+
+            const A = [hx, ra], L = [hx - hw * .72, rb - 3], R = [hx + hw * .72, rb - 3];
+            const lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+            c.fillStyle = '#3d0c0c';
+            c.beginPath(); c.moveTo(...A); c.lineTo(...L); c.lineTo(...R); c.closePath(); c.fill();
+            c.fillStyle = '#ffffff';
+            c.beginPath(); c.moveTo(...A); c.lineTo(...lerp(A, L, .42)); c.lineTo(...lerp(A, R, .42)); c.closePath(); c.fill();
+            c.fillStyle = 'rgba(255,255,255,.9)';
+            c.beginPath(); c.moveTo(...lerp(A, L, .42)); c.lineTo(...L); c.lineTo(L[0] + 6, L[1] + 1); c.lineTo(...lerp(A, L, .5)); c.closePath(); c.fill();
+
+            for (const wx of [hx - hw * .27, hx + hw * .1]) {
+                const wy = rb + hh * .2, ss = w * .05;
+                c.globalCompositeOperation = 'lighter';
+                const gl = c.createRadialGradient(wx + ss / 2, wy + ss / 2, 2, wx + ss / 2, wy + ss / 2, ss * 3);
+                gl.addColorStop(0, 'rgba(253,224,71,.55)'); gl.addColorStop(1, 'rgba(253,224,71,0)');
+                c.fillStyle = gl; c.fillRect(wx - ss * 2, wy - ss * 2, ss * 5, ss * 5);
+                c.globalCompositeOperation = 'source-over';
+                c.fillStyle = '#ffe27a'; c.fillRect(wx, wy, ss, ss);
+                c.fillStyle = '#5a2a10';
+                c.fillRect(wx + ss / 2 - .5, wy, 1, ss);
+                c.fillRect(wx, wy + ss / 2 - .5, ss, 1);
+            }
+            c.fillStyle = '#3b1a0a';
+            c.fillRect(hx - w * .022, hb - hh * .5, w * .044, hh * .5);
+
+            const fx = w * .66, fy = h * .6, fw = w * .13, fh = w * .16;
+            c.strokeStyle = 'rgba(255,220,120,.7)'; c.lineWidth = 1;
+            c.beginPath(); c.moveTo(fx - 4, fy - 8);
+            c.quadraticCurveTo(fx + fw / 2, fy + 2, fx + fw + 4, fy - 8); c.stroke();
+            for (let i = 0; i <= 6; i++) {
+                const t = i / 6, px = fx - 4 + (fw + 8) * t, py = fy - 8 + Math.sin(t * Math.PI) * 10;
+                c.fillStyle = ['#ff5a6e', '#ffd166', '#38bdf8', '#fde047'][i % 4];
+                c.beginPath(); c.arc(px, py, 1.6, 0, Math.PI * 2); c.fill();
+            }
+            c.fillStyle = '#4a2a14'; c.fillRect(fx, fy, fw, fh);
+            const pg = c.createLinearGradient(fx + 3, fy + 3, fx + fw - 3, fy + fh - 3);
+            pg.addColorStop(0, '#ffd27a'); pg.addColorStop(.5, '#e0643c'); pg.addColorStop(1, '#5a2a6a');
+            c.fillStyle = pg; c.fillRect(fx + 3, fy + 3, fw - 6, fh - 6);
+            c.fillStyle = 'rgba(255,240,200,.6)';
+            c.beginPath(); c.arc(fx + fw * .5, fy + fh * .4, fw * .14, 0, Math.PI * 2); c.fill();
+
+            const sx = w * .27, r1 = w * .052, r2 = w * .037, bcy = hb - 2 - r1, hcy = bcy - r1 - r2 * .7;
+            const ball = (x, y, r) => {
+                const gg = c.createRadialGradient(x - r * .35, y - r * .4, r * .1, x, y, r);
+                gg.addColorStop(0, '#ffffff'); gg.addColorStop(1, '#b8c8da');
+                c.fillStyle = gg; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+            };
+            c.save(); c.filter = 'blur(3px)'; c.fillStyle = 'rgba(0,8,25,.45)';
+            c.beginPath(); c.ellipse(sx + 4, hb + 1, r1 * 1.1, 4, 0, 0, Math.PI * 2); c.fill(); c.restore();
+            ball(sx, bcy, r1);
+            ball(sx, hcy, r2);
+            c.fillStyle = '#dc2626'; c.fillRect(sx - r2 * .9, hcy + r2 * .6, r2 * 1.8, r2 * .28);
+            c.fillStyle = '#1f2937';
+            c.fillRect(sx - r2 * .7, hcy - r2 * 1.9, r2 * 1.4, r2 * 1.1);
+            c.fillRect(sx - r2 * 1.1, hcy - r2 * .85, r2 * 2.2, r2 * .25);
+            c.fillStyle = '#111';
+            c.beginPath(); c.arc(sx - r2 * .35, hcy - r2 * .2, 1.3, 0, Math.PI * 2); c.arc(sx + r2 * .35, hcy - r2 * .2, 1.3, 0, Math.PI * 2); c.fill();
+            c.fillStyle = '#f97316';
+            c.beginPath(); c.moveTo(sx, hcy); c.lineTo(sx + r2 * .9, hcy + r2 * .1); c.lineTo(sx, hcy + r2 * .2); c.fill();
+
+            const gift = (x, y, gw, gh, col, rib) => {
+                c.fillStyle = col; c.fillRect(x, y, gw, gh);
+                c.fillStyle = rib; c.fillRect(x + gw * .42, y, gw * .16, gh);
+            };
+            gift(w * .56, hb - w * .035, w * .07, w * .035, '#dc2626', '#fde047');
+            gift(w * .64, hb - w * .025, w * .05, w * .025, '#2563eb', '#f5d87e');
+
+            g = c.createRadialGradient(w / 2, h / 2, w * .3, w / 2, h / 2, w * .55);
+            g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(2,8,20,.7)');
+            c.fillStyle = g; c.fillRect(0, 0, w, h);
+        }
+
+        /* ===== DIMENSIONES Y RENDER ===== */
+        function resize() {
+            const w = Math.round(sphere.getBoundingClientRect().width) || 320;
+            S = Math.max(200, w);
+            cv.width = st.width = Math.round(S * DPR);
+            cv.height = st.height = Math.round(S * DPR);
+            ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+            sctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+            buildStatic();
+            flakes = Array.from({length: FLAKE_COUNT}, () => spawnFlake(true));
+        }
+
+        function drawGlobe() {
+            ctx.clearRect(0, 0, S, S);
+            const m = S * .035;
+            ctx.drawImage(st, -m, -m, S + 2 * m, S + 2 * m);
+            const k = S / 330;
+            for (const f of flakes) {
+                const r = (.65 + 1.85 * f.z) * k;
+                const bright = swirl > .3 && f.z > .75;
+                ctx.fillStyle = bright ? 'rgba(255,240,175,.95)' : `rgba(255,255,255,${(.32 + .58 * f.z).toFixed(2)})`;
+                ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, Math.PI * 2); ctx.fill();
+            }
+        }
+
+        /* ===== AGITAR ===== */
+        function shake() {
+            swirl = 1;
+            for (const f of flakes) {
+                f.rest = false;
+                f.vx += (Math.random() - .5) * 5.6;
+                f.vy -= Math.random() * 3.4;
+            }
+        }
+
+        /* ===== INCLINACION CON EL PUNTERO ===== */
+        sphere.addEventListener('pointerdown', e => {
+            drag = {x: e.clientX, y: e.clientY, moved: false};
+            sphere.setPointerCapture(e.pointerId);
+        });
+
+        sphere.addEventListener('pointermove', e => {
+            if (!drag) return;
+            const r = sphere.getBoundingClientRect();
+            const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+            if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.moved = true;
+            const nx = Math.max(-1, Math.min(1, (e.clientX - cx) / (r.width / 2)));
+            const ny = Math.max(-1, Math.min(1, (e.clientY - cy) / (r.height / 2)));
+            tgtY = nx * 22;
+            tgtX = -ny * 18;
+        });
+
+        function endDrag() {
+            if (!drag) return;
+            if (!drag.moved) shake();
+            drag = null;
+            tgtX = 0;
+            tgtY = 0;
+        }
+        sphere.addEventListener('pointerup', endDrag);
+        sphere.addEventListener('pointercancel', endDrag);
+
+        $('shakeBtn').addEventListener('click', shake);
+
+        /* ===== BUCLE PRINCIPAL ===== */
+        function loop() {
+            tx += (tgtX - tx) * .12;
+            ty += (tgtY - ty) * .12;
+            tiltEl.style.transform = `rotateX(${tx.toFixed(2)}deg) rotateY(${ty.toFixed(2)}deg)`;
+            gx = (ty / 22) * .05;
+
+            stepFlakes();
+            drawGlobe();
+            requestAnimationFrame(loop);
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+        loop();
+    </script>
+</body>
+
+</html>
